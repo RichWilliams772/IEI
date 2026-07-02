@@ -6,417 +6,1172 @@
     <title>Electrical Diagram Simulator</title>
     <style>
         :root {
-            color-scheme: light;
-            --bg: #f4f6f8;
+            --bg: #f5f6f8;
             --panel: #ffffff;
+            --border: #c9d1d9;
             --text: #17212b;
-            --muted: #5f6f7f;
-            --line: #d8e0e8;
-            --accent: #176b87;
-            --accent-strong: #0f5369;
-            --danger: #b42318;
-            --ok: #247a3d;
+            --muted: #637083;
+            --line: #dce2e8;
+            --blue: #1769aa;
+            --green: #248a55;
+            --amber: #ad6a00;
+            --red: #c33a32;
         }
 
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
             background: var(--bg);
             color: var(--text);
             font-family: Arial, Helvetica, sans-serif;
-            line-height: 1.45;
+        }
+
+        header, main {
+            width: min(1180px, 100%);
+            margin: 0 auto;
+            padding: 16px;
         }
 
         header {
-            background: #ffffff;
-            border-bottom: 1px solid var(--line);
-            padding: 18px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
         }
 
-        main {
-            max-width: 1120px;
-            margin: 0 auto;
-            padding: 24px;
-        }
+        h1, h2, h3 { margin: 0; letter-spacing: 0; }
+        h1 { font-size: 22px; }
+        h2 { font-size: 16px; margin-bottom: 12px; }
+        h3 { font-size: 13px; margin-bottom: 8px; }
 
-        h1 {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 700;
-        }
-
-        h2 {
-            margin: 0 0 14px;
-            font-size: 18px;
+        button,
+        input,
+        select {
+            min-height: 34px;
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: #fff;
+            color: var(--text);
+            font: inherit;
         }
 
         button {
-            border: 1px solid var(--accent);
-            background: var(--accent);
-            color: #ffffff;
-            border-radius: 6px;
             cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            min-height: 36px;
-            padding: 8px 12px;
+            font-weight: 700;
         }
 
-        button:hover {
-            background: var(--accent-strong);
-        }
+        button:hover { border-color: var(--blue); }
+        button:disabled { cursor: wait; opacity: .6; }
+        input,
+        select { width: 100%; }
 
-        button.secondary {
-            background: #ffffff;
-            color: var(--accent);
-        }
-
-        button.secondary:hover {
-            background: #eef7fa;
-        }
-
-        .toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 14px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 16px;
-        }
-
-        .panel {
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            padding: 18px;
-        }
-
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 12px;
-        }
-
-        .metric {
-            border: 1px solid var(--line);
-            border-radius: 6px;
-            padding: 12px;
-        }
-
-        .metric span {
+        .status, .message {
             color: var(--muted);
-            display: block;
             font-size: 13px;
         }
 
-        .metric strong {
-            display: block;
-            font-size: 22px;
-            margin-top: 4px;
-        }
+        .status { margin-top: 5px; }
+        .message { min-height: 18px; margin-top: 8px; }
+        .message + .meter-grid { margin-top: 10px; }
 
-        table {
-            border-collapse: collapse;
-            width: 100%;
-        }
-
-        th,
-        td {
-            border-bottom: 1px solid var(--line);
-            padding: 10px 8px;
-            text-align: left;
-            vertical-align: middle;
-        }
-
-        th {
-            color: var(--muted);
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-
-        tr:last-child td {
-            border-bottom: 0;
-        }
-
-        .status {
-            border-radius: 999px;
-            display: inline-block;
-            font-size: 12px;
-            font-weight: 700;
-            min-width: 74px;
-            padding: 4px 8px;
-            text-align: center;
-        }
-
-        .status.on {
-            background: #e8f5ec;
-            color: var(--ok);
-        }
-
-        .status.off {
-            background: #fff0ee;
-            color: var(--danger);
-        }
-
-        .actions {
+        .toolbar {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
         }
 
-        .message {
-            color: var(--muted);
+        .profile-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
             margin-top: 12px;
-            min-height: 20px;
         }
 
-        .run-state {
+        .panel {
+            margin-bottom: 14px;
+            padding: 14px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .relationships-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            align-items: start;
+        }
+
+        .relationship-block {
+            min-width: 0;
+        }
+
+        .relationship-block h2 {
+            margin-bottom: 10px;
+        }
+
+        .relationship-block .meter-grid {
+            margin-top: 10px;
+        }
+
+        .meter-grid,
+        .config-grid,
+        .setpoint-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+        }
+
+        .requirements-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .requirement-group {
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            padding: 10px;
+            background: #fbfcfd;
+        }
+
+        .requirement-group h3 {
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+
+        .metric,
+        .compact-editor {
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            padding: 10px;
+            background: #fbfcfd;
+        }
+
+        .metric span {
+            display: block;
             color: var(--muted);
-            font-size: 14px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .metric strong {
+            display: block;
+            margin-top: 4px;
+            font-size: 22px;
+        }
+
+        .metric small {
+            display: block;
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .relationship-plot {
+            width: 100%;
+            min-height: 220px;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            background: #fbfcfd;
+        }
+
+        .axis { stroke: #7b8794; stroke-width: 1; }
+        .limit { stroke: #c8a24a; stroke-width: 1; stroke-dasharray: 5 4; }
+        .target { stroke: #8796a6; stroke-width: 1; stroke-dasharray: 2 4; }
+        .droop-curve { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+        .deadband-fill { fill: rgba(23, 105, 170, .08); }
+        .point { fill: var(--blue); stroke: #ffffff; stroke-width: 2; }
+        .vector { stroke: var(--green); stroke-width: 2; }
+        .plot-label { fill: var(--muted); font-size: 11px; }
+        .plot-value { fill: var(--text); font-size: 12px; font-weight: 700; }
+
+        label {
+            display: grid;
+            gap: 5px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .derived-value {
+            min-height: 34px;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: #f8fafc;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .divider {
+            margin: 14px 0;
+            border: 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .compact-editor h3 {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .editor-fields {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+            gap: 8px;
             margin-top: 8px;
         }
 
-        .error {
-            color: var(--danger);
+        .editor-fields label { font-weight: 600; }
+
+        .fault-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
         }
 
-        @media (max-width: 760px) {
-            main {
-                padding: 16px;
-            }
+        .fault-list {
+            display: grid;
+            gap: 8px;
+            margin-top: 10px;
+        }
 
-            table,
-            thead,
-            tbody,
-            th,
-            td,
-            tr {
-                display: block;
-            }
+        .fault-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 10px;
+            align-items: center;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            padding: 10px;
+            background: #fbfcfd;
+        }
 
-            thead {
-                display: none;
-            }
+        .fault-row strong {
+            display: block;
+            font-size: 13px;
+        }
 
-            tr {
-                border-bottom: 1px solid var(--line);
-                padding: 10px 0;
-            }
+        .fault-row small {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 12px;
+        }
 
-            td {
-                border: 0;
-                display: flex;
-                justify-content: space-between;
-                gap: 16px;
-                padding: 6px 0;
-            }
-
-            td::before {
-                color: var(--muted);
-                content: attr(data-label);
-                font-weight: 700;
-            }
-
-            td.actions-cell {
-                display: block;
-            }
+        @media (max-width: 820px) {
+            header { align-items: flex-start; flex-direction: column; }
+            .relationships-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
     <header>
-        <h1>Electrical Diagram Simulator</h1>
-        <div class="toolbar">
-            <button id="step-btn">Simulate Step</button>
-            <button id="reload-btn" class="secondary">Reload Model</button>
-            <button id="refresh-btn" class="secondary">Refresh</button>
+        <div>
+            <h1>Electrical Diagram Simulator</h1>
+            <div id="status" class="status">Connecting to simulator...</div>
         </div>
-        <div id="run-state" class="run-state">Checking simulation loop...</div>
-        <div id="message" class="message"></div>
+        <div class="toolbar">
+            <button id="reload-button" type="button">Reload Model</button>
+            <button id="refresh-button" type="button">Refresh</button>
+        </div>
     </header>
 
-    <main class="grid">
+    <main>
         <section class="panel">
-            <h2>System Summary</h2>
-            <div class="summary">
+            <h2>Plant Requirements</h2>
+            <form id="config-form">
+                <div class="requirements-grid">
+                    <div class="requirement-group">
+                        <h3>Frequency</h3>
+                        <div class="config-grid">
+                            <label>Default (Hz)
+                                <input id="config-frequency" type="number" min="0.1" step="0.001" required>
+                            </label>
+                            <label>Deadband (Hz)
+                                <input id="config-frequency-deadband" type="number" min="0" step="0.001" required>
+                            </label>
+                            <label>Upper Limit (Hz)
+                                <input id="config-frequency-upper" type="number" min="0.1" step="0.001" required>
+                            </label>
+                            <label>Lower Limit (Hz)
+                                <input id="config-frequency-lower" type="number" min="0.1" step="0.001" required>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="requirement-group">
+                        <h3>Voltage</h3>
+                        <div class="config-grid">
+                            <label>Default (kV)
+                                <input id="config-voltage" type="number" min="0.1" step="0.001" required>
+                            </label>
+                            <label>Deadband (kV)
+                                <input id="config-voltage-deadband" type="number" min="0" step="0.001" required>
+                            </label>
+                            <label>Upper Limit (kV)
+                                <input id="config-voltage-upper" type="number" min="0.1" step="0.001" required>
+                            </label>
+                            <label>Lower Limit (kV)
+                                <input id="config-voltage-lower" type="number" min="0.1" step="0.001" required>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="requirement-group">
+                        <h3>OLTC</h3>
+                        <div class="config-grid">
+                            <label>Number of Steps
+                                <input id="config-oltc-steps" type="number" min="1" step="1" required>
+                            </label>
+                            <label>Default Position
+                                <input id="config-oltc-position" type="number" step="1" required>
+                            </label>
+                            <label>Percent Per Step
+                                <input id="config-oltc-step-percent" type="number" min="0.001" step="0.001" required>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="requirement-group">
+                        <h3>Power Rating</h3>
+                        <div class="config-grid">
+                            <label>Power Factor
+                                <input id="config-power-factor" type="number" min="0.001" max="1" step="0.001" required>
+                            </label>
+                            <label>MW Rating
+                                <input id="config-mw-rating" type="number" min="0" step="0.001" required>
+                            </label>
+                            <label>Derived KVAr Rating
+                                <output id="config-kvar-rating" class="derived-value">--</output>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <button id="save-config-button" type="submit">Apply Plant Requirements</button>
+            </form>
+            <div id="config-message" class="message"></div>
+
+            <div class="profile-controls">
+                <button type="button" data-profile-mode="off">Stop 24h Profile</button>
+                <button type="button" data-profile-mode="real_time">Run Real Time</button>
+                <button type="button" data-profile-mode="accelerated">Run 24h in 2 Min</button>
+                <span id="profile-status" class="status">24h profile off</span>
+            </div>
+
+            <hr class="divider">
+
+            <h2>Simulation Settings</h2>
+            <div id="setpoint-rows" class="setpoint-grid">
+                <div class="compact-editor" data-component-id="transmission-owner-1">
+                    <h3><span>Current Load</span><span>MW / MVAR</span></h3>
+                    <div class="editor-fields">
+                        <label>Load MW
+                            <input id="setting-active-power" type="number" min="0" step="0.001" required>
+                        </label>
+                        <label>Required MVAR
+                            <output id="setting-reactive-power" class="derived-value">--</output>
+                        </label>
+                        <label>Simulation Step (ms)
+                            <input id="setting-simulation-step" type="number" min="0" step="1" required>
+                        </label>
+                    </div>
+                    <button id="save-simulation-settings" type="button">Apply Simulation Settings</button>
+                </div>
+            </div>
+            <div id="setpoint-message" class="message"></div>
+
+            <hr class="divider">
+
+            <h2>Fault Injection</h2>
+            <div class="compact-editor">
+                <h3><span>Runtime Fault</span><span>Opt-in</span></h3>
+                <div class="editor-fields">
+                    <label>Fault Type
+                        <select id="fault-type"></select>
+                    </label>
+                    <label>Target
+                        <select id="fault-target"></select>
+                    </label>
+                    <label id="fault-parameter-label">Parameter
+                        <input id="fault-parameter" type="number" step="0.001">
+                    </label>
+                    <label>Description
+                        <input id="fault-description" type="text" placeholder="Optional note">
+                    </label>
+                </div>
+                <div class="fault-actions">
+                    <button id="inject-fault-button" type="button">Inject Fault</button>
+                    <button id="clear-selected-fault-button" type="button">Clear Selected</button>
+                    <button id="clear-all-faults-button" type="button">Clear All Faults</button>
+                </div>
+            </div>
+            <div id="fault-message" class="message"></div>
+            <div id="fault-list" class="fault-list" aria-label="Active fault injections"></div>
+            <h3><span>Equipment Wear</span><span>Runtime</span></h3>
+            <div id="wear-list" class="fault-list" aria-label="Equipment wear"></div>
+
+            <hr class="divider">
+
+            <div class="meter-grid" aria-label="Current system load">
                 <div class="metric">
-                    <span>Components</span>
-                    <strong id="component-count">0</strong>
+                    <span>Current Load</span>
+                    <strong id="system-load-mw">--</strong>
+                    <small id="system-load-mvar">--</small>
                 </div>
                 <div class="metric">
-                    <span>Energized</span>
-                    <strong id="energized-count">0</strong>
+                    <span>Current VARs</span>
+                    <strong id="system-export-mw">--</strong>
+                    <small id="system-export-mvar">--</small>
                 </div>
                 <div class="metric">
-                    <span>Frequency</span>
-                    <strong id="frequency">--</strong>
+                    <span>Current Generation</span>
+                    <strong id="system-generation-mw">--</strong>
+                    <small id="system-generation-mvar">--</small>
                 </div>
                 <div class="metric">
-                    <span>Updated</span>
-                    <strong id="updated">--</strong>
+                    <span>Net Balance</span>
+                    <strong id="system-net-mw">--</strong>
+                    <small id="system-net-mvar">--</small>
                 </div>
             </div>
         </section>
 
         <section class="panel">
-            <h2>Components</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Voltage</th>
-                        <th>Real Power</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="component-rows"></tbody>
-            </table>
+            <div class="relationships-grid">
+                <div class="relationship-block">
+                    <h2>Active Power-Frequency Relationship</h2>
+                    <svg id="vf-plot" class="relationship-plot" viewBox="0 0 520 260" role="img" aria-label="Active power and frequency droop curve"></svg>
+                    <div class="meter-grid">
+                        <div class="metric">
+                            <span>MW Mismatch</span>
+                            <strong id="vf-voltage">--</strong>
+                            <small id="vf-voltage-target">Balance --</small>
+                        </div>
+                        <div class="metric">
+                            <span>Frequency</span>
+                            <strong id="vf-frequency">--</strong>
+                            <small id="vf-frequency-target">Target --</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="relationship-block">
+                    <h2>Reactive Power-Voltage Relationship</h2>
+                    <svg id="pq-plot" class="relationship-plot" viewBox="0 0 520 260" role="img" aria-label="Reactive power and voltage operating point"></svg>
+                    <div class="meter-grid">
+                        <div class="metric">
+                            <span>MVAR Mismatch</span>
+                            <strong id="pq-mw">--</strong>
+                            <small id="pq-generation">Balance --</small>
+                        </div>
+                        <div class="metric">
+                            <span>Voltage</span>
+                            <strong id="pq-mvar">--</strong>
+                            <small id="pq-load">Target --</small>
+                        </div>
+                        <div class="metric">
+                            <span>PCC Power Factor</span>
+                            <strong id="pq-pf">--</strong>
+                            <small id="pq-rating">Reading --</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </section>
     </main>
 
     <script>
-        const rows = document.getElementById('component-rows');
-        const message = document.getElementById('message');
-        const componentCount = document.getElementById('component-count');
-        const energizedCount = document.getElementById('energized-count');
-        const frequency = document.getElementById('frequency');
-        const updated = document.getElementById('updated');
-        const runState = document.getElementById('run-state');
+        const statusLine = document.getElementById('status');
+        const refreshButton = document.getElementById('refresh-button');
+        const reloadButton = document.getElementById('reload-button');
+        const configForm = document.getElementById('config-form');
+        const configMessage = document.getElementById('config-message');
+        const setpointRows = document.getElementById('setpoint-rows');
+        const setpointMessage = document.getElementById('setpoint-message');
+        const faultMessage = document.getElementById('fault-message');
+        const faultTypeSelect = document.getElementById('fault-type');
+        const faultTargetSelect = document.getElementById('fault-target');
+        const faultParameterLabel = document.getElementById('fault-parameter-label');
+        const faultParameterInput = document.getElementById('fault-parameter');
+        const faultDescriptionInput = document.getElementById('fault-description');
+        const faultList = document.getElementById('fault-list');
+        const wearList = document.getElementById('wear-list');
+        const profileStatus = document.getElementById('profile-status');
+
+        const faultDefinitions = {
+            source_voltage_sag: {
+                label: 'Source Voltage Sag',
+                targetTypes: ['source'],
+                parameter: 'multiplier',
+                parameterLabel: 'Multiplier',
+                defaultValue: 0.9,
+            },
+            load_multiplier: {
+                label: 'Load Increase / Decrease',
+                targetTypes: ['consumer_load'],
+                parameter: 'multiplier',
+                parameterLabel: 'Multiplier',
+                defaultValue: 1.5,
+            },
+            breaker_failure: {
+                label: 'Breaker Failure',
+                targetTypes: ['breaker'],
+            },
+            transformer_outage: {
+                label: 'Transformer Outage',
+                targetTypes: ['transformer', 'gsu'],
+            },
+            transformer_derating: {
+                label: 'Transformer Derating',
+                targetTypes: ['transformer', 'gsu'],
+                parameter: 'value',
+                parameterLabel: 'Percent',
+                defaultValue: 50,
+            },
+            generator_offline: {
+                label: 'Generator Offline',
+                targetTypes: ['synchronous_generator', 'async_generator'],
+            },
+            generator_online: {
+                label: 'Generator Online',
+                targetTypes: ['synchronous_generator', 'async_generator'],
+            },
+            generator_trip: {
+                label: 'Generator Trip',
+                targetTypes: ['synchronous_generator', 'async_generator'],
+            },
+            equipment_wear: {
+                label: 'Equipment Wear',
+                targetTypes: null,
+                parameter: 'value',
+                parameterLabel: 'Percent',
+                defaultValue: 75,
+            },
+        };
 
         let model = null;
         let state = null;
-        let status = null;
-        let isLoading = false;
+        let configuration = null;
+        let setpoints = null;
+        let faults = [];
+        let loading = false;
 
-        function setMessage(text, isError = false) {
-            message.textContent = text;
-            message.className = isError ? 'message error' : 'message';
+        function format(value, digits = 1) {
+            if (value === null || value === undefined || Number.isNaN(Number(value))) return '--';
+            return Number(value).toLocaleString(undefined, {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: digits
+            });
         }
 
-        function formatNumber(value, suffix = '') {
-            if (value === null || value === undefined || Number.isNaN(Number(value))) {
-                return '--';
-            }
-            return `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}${suffix}`;
-        }
-
-        async function request(url, options = {}) {
-            const response = await fetch(url, options);
+        async function request(path, options = {}) {
+            const response = await fetch(path, options);
             if (!response.ok) {
-                const text = await response.text();
-                throw new Error(text || response.statusText);
+                const body = await response.text();
+                throw new Error(body || `${response.status} ${response.statusText}`);
             }
             return response.json();
         }
 
-        async function loadData() {
-            if (isLoading) {
-                return;
-            }
+        function setInput(id, value) {
+            document.getElementById(id).value = value;
+        }
 
-            try {
-                isLoading = true;
-                const [modelData, stateData, statusData] = await Promise.all([
-                    request('/api/model'),
-                    request('/api/state'),
-                    request('/api/simulation/status')
-                ]);
-                model = modelData;
-                state = stateData;
-                status = statusData;
-                render();
-                setMessage('Ready');
-            } catch (error) {
-                setMessage(`Failed to load simulator: ${error.message}`, true);
-            } finally {
-                isLoading = false;
+        function derivedKvarRating(mwRating, powerFactor) {
+            const mw = Number(mwRating);
+            const pf = Number(powerFactor);
+            if (!Number.isFinite(mw) || !Number.isFinite(pf) || pf <= 0 || pf > 1) return null;
+            return mw * Math.tan(Math.acos(pf)) * 1000;
+        }
+
+        function updateDerivedKvarRating() {
+            const output = document.getElementById('config-kvar-rating');
+            const kvar = derivedKvarRating(
+                document.getElementById('config-mw-rating').value,
+                document.getElementById('config-power-factor').value
+            );
+            output.value = kvar === null ? '--' : `${format(kvar, 0)} kVAr`;
+        }
+
+        function derivedMvarForActivePower() {
+            const kvar = derivedKvarRating(
+                document.getElementById('setting-active-power').value,
+                configuration?.plant_power_factor
+            );
+            return kvar === null ? null : kvar / 1000;
+        }
+
+        function updateDerivedReactivePower() {
+            const output = document.getElementById('setting-reactive-power');
+            const mvar = derivedMvarForActivePower();
+            output.value = mvar === null ? '--' : `${format(mvar, 3)} MVAR`;
+        }
+
+        function componentLabel(component) {
+            return `${component.name || component.id} (${component.id})`;
+        }
+
+        function selectedFaultDefinition() {
+            return faultDefinitions[faultTypeSelect.value] || faultDefinitions.source_voltage_sag;
+        }
+
+        function faultTargetOptions(definition) {
+            const components = model?.components || [];
+            if (!definition.targetTypes) return components;
+            return components.filter(component => definition.targetTypes.includes(component.type));
+        }
+
+        function renderFaultTypeOptions() {
+            faultTypeSelect.innerHTML = Object.entries(faultDefinitions)
+                .map(([value, definition]) => `<option value="${value}">${definition.label}</option>`)
+                .join('');
+        }
+
+        function renderFaultTargetOptions() {
+            const definition = selectedFaultDefinition();
+            const targets = faultTargetOptions(definition);
+            faultTargetSelect.innerHTML = targets.length
+                ? targets.map(component => `<option value="${component.id}">${componentLabel(component)}</option>`).join('')
+                : '<option value="">No valid targets</option>';
+            faultTargetSelect.disabled = targets.length === 0;
+
+            const hasParameter = Boolean(definition.parameter);
+            faultParameterLabel.style.display = hasParameter ? 'grid' : 'none';
+            faultParameterInput.required = hasParameter;
+            if (hasParameter) {
+                faultParameterLabel.childNodes[0].nodeValue = definition.parameterLabel;
+                faultParameterInput.value = definition.defaultValue;
+            } else {
+                faultParameterInput.value = '';
             }
         }
 
-        function render() {
-            const components = model?.components || [];
-            const componentStates = state?.components || {};
-            const energized = Object.values(componentStates).filter(item => item.energized).length;
-
-            componentCount.textContent = components.length;
-            energizedCount.textContent = energized;
-            frequency.textContent = formatNumber(state?.frequency, ' Hz');
-            updated.textContent = state?.timestamp ? new Date(state.timestamp * 1000).toLocaleTimeString() : '--';
-            runState.textContent = status?.running
-                ? `Continuous simulation running at ${status.sampling_rate_ms} ms`
-                : 'Continuous simulation is not running';
-
-            rows.innerHTML = components.map(component => {
-                const current = componentStates[component.id] || {};
-                const isBreaker = component.type === 'breaker';
-                const isEnergized = Boolean(current.energized);
-                const statusText = isBreaker
-                    ? (current.state ? 'Closed' : 'Open')
-                    : (isEnergized ? 'Energized' : 'Off');
-                const statusClass = current.state === false || !isEnergized ? 'off' : 'on';
-                const actions = isBreaker
-                    ? `<div class="actions">
-                        <button class="secondary" onclick="setBreaker('${component.id}', 'close')">Close</button>
-                        <button class="secondary" onclick="setBreaker('${component.id}', 'open')">Open</button>
-                    </div>`
-                    : '';
-
+        function renderFaultList() {
+            if (!faultList) return;
+            if (!faults.length) {
+                faultList.innerHTML = '<div class="message">No active faults.</div>';
+                return;
+            }
+            faultList.innerHTML = faults.map(fault => {
+                const definition = faultDefinitions[fault.type] || {label: fault.type};
+                const component = (model?.components || []).find(item => item.id === fault.target_id);
+                const targetName = component ? componentLabel(component) : fault.target_id;
+                const parameter = fault.multiplier ?? fault.value;
+                const parameterText = parameter === null || parameter === undefined ? 'No parameter' : `Parameter ${format(parameter, 3)}`;
+                const description = fault.description || 'Runtime fault injection';
                 return `
-                    <tr>
-                        <td data-label="Name">${component.name}</td>
-                        <td data-label="Type">${component.type}</td>
-                        <td data-label="Status"><span class="status ${statusClass}">${statusText}</span></td>
-                        <td data-label="Voltage">${formatNumber(current.voltage, ' V')}</td>
-                        <td data-label="Real Power">${formatNumber(current.real_power, ' kW')}</td>
-                        <td data-label="Actions" class="actions-cell">${actions}</td>
-                    </tr>
+                    <div class="fault-row">
+                        <div>
+                            <strong>${definition.label}</strong>
+                            <small>${targetName} | ${parameterText} | ${description}</small>
+                        </div>
+                        <button type="button" data-clear-fault-id="${fault.id}">Clear</button>
+                    </div>
                 `;
             }).join('');
         }
 
-        async function setBreaker(id, action) {
+        function renderWearList() {
+            if (!wearList) return;
+            const components = Object.values(state?.components || {})
+                .filter(point => Number(point.wear_percent || 0) > 0.001)
+                .sort((a, b) => Number(b.wear_percent || 0) - Number(a.wear_percent || 0));
+            if (!components.length) {
+                wearList.innerHTML = '<div class="message">No simulated wear detected.</div>';
+                return;
+            }
+            wearList.innerHTML = components.map(point => {
+                const reason = point.wear_reason || point.equipment_state || 'Runtime wear';
+                const rate = Number(point.wear_rate || 0);
+                const rateText = rate > 0 ? ` | ${format(rate, 3)}%/hr` : '';
+                return `
+                    <div class="fault-row">
+                        <div>
+                            <strong>${point.name || point.id}</strong>
+                            <small>${format(point.wear_percent, 3)}% wear | ${reason}${rateText}</small>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderFaultControls() {
+            if (!faultTypeSelect.options.length) renderFaultTypeOptions();
+            renderFaultTargetOptions();
+            renderFaultList();
+            renderWearList();
+        }
+
+        function primaryVoltageKv() {
+            const transmission = state?.components?.['bus-transmission'] || state?.components?.['meter-transmission'];
+            if (transmission?.voltage) return Number(transmission.voltage);
+            const source = model?.components?.find(component => component.type === 'source');
+            const point = source ? state?.components?.[source.id] : null;
+            if (point?.voltage) return Number(point.voltage);
+            return Number(configuration?.base_system_voltage_kv || 0);
+        }
+
+        function svgLine(x1, y1, x2, y2, className) {
+            return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${className}"></line>`;
+        }
+
+        function renderVfPlot() {
+            const svg = document.getElementById('vf-plot');
+            const frequency = Number(state?.frequency);
+            const targetFrequency = Number(configuration?.system_frequency_hz);
+            const fMin = Number(configuration?.frequency_lower_limit_hz);
+            const fMax = Number(configuration?.frequency_upper_limit_hz);
+            const mwMismatch = Number(state?.daily_profile?.MW_mismatch || 0);
+            const ratingMw = Math.max(Number(configuration?.plant_mw_rating || 1), 1);
+            const frequencyDeadband = Number(configuration?.frequency_deadband_hz || 0);
+            const frequencySpan = Math.max(fMax - targetFrequency, targetFrequency - fMin, 0.001);
+            const fDeadbandLow = targetFrequency - frequencyDeadband;
+            const fDeadbandHigh = targetFrequency + frequencyDeadband;
+            const zoomMargin = Math.max(frequencyDeadband * 4, 0.05);
+            const liveMargin = Math.abs(frequency - targetFrequency) + frequencyDeadband + 0.01;
+            const zoomSpan = Math.max(zoomMargin, liveMargin);
+            const fViewMin = Math.max(fMin, targetFrequency - zoomSpan);
+            const fViewMax = Math.min(fMax, targetFrequency + zoomSpan);
+            const x = value => 60 + ((value - fViewMin) / Math.max(fViewMax - fViewMin, 0.001)) * 400;
+            const fullX = value => 60 + ((value - fMin) / Math.max(fMax - fMin, 0.001)) * 400;
+            const y = value => 130 - (value / ratingMw) * 80;
+            const px = Math.min(460, Math.max(60, x(frequency)));
+            const py = Math.min(210, Math.max(50, y(mwMismatch)));
+            const curve = [
+                [x(fViewMin), y(ratingMw)],
+                [x(fDeadbandLow), y(0)],
+                [x(fDeadbandHigh), y(0)],
+                [x(fViewMax), y(-ratingMw)]
+            ].map(([pointX, pointY]) => `${pointX},${pointY}`).join(' ');
+            const deadbandX = x(fDeadbandLow);
+            const deadbandWidth = Math.max(x(fDeadbandHigh) - deadbandX, 1);
+            const zoomContextX = fullX(fViewMin);
+            const zoomContextWidth = Math.max(fullX(fViewMax) - zoomContextX, 1);
+
+            svg.innerHTML = `
+                ${svgLine(60, 24, 460, 24, 'axis')}
+                <rect x="${zoomContextX}" y="17" width="${zoomContextWidth}" height="14" class="deadband-fill"></rect>
+                ${svgLine(fullX(fMin), 16, fullX(fMin), 32, 'limit')}
+                ${svgLine(fullX(targetFrequency), 16, fullX(targetFrequency), 32, 'target')}
+                ${svgLine(fullX(fMax), 16, fullX(fMax), 32, 'limit')}
+                <text x="52" y="13" class="plot-label">Lower ${format(fMin, 3)} Hz</text>
+                <text x="218" y="13" class="plot-label">Zoomed deadband</text>
+                <text x="370" y="13" class="plot-label">Upper ${format(fMax, 3)} Hz</text>
+                <rect x="${deadbandX}" y="50" width="${deadbandWidth}" height="160" class="deadband-fill"></rect>
+                ${svgLine(60, y(0), 460, y(0), 'axis')}
+                ${svgLine(x(targetFrequency), 50, x(targetFrequency), 210, 'target')}
+                ${svgLine(x(fDeadbandLow), 50, x(fDeadbandLow), 210, 'limit')}
+                ${svgLine(x(fDeadbandHigh), 50, x(fDeadbandHigh), 210, 'limit')}
+                ${svgLine(60, y(ratingMw), 460, y(ratingMw), 'limit')}
+                ${svgLine(60, y(-ratingMw), 460, y(-ratingMw), 'limit')}
+                <polyline points="${curve}" class="droop-curve"></polyline>
+                <circle cx="${px}" cy="${py}" r="8" class="point"></circle>
+                <text x="52" y="232" class="plot-label">${format(fViewMin, 3)} Hz</text>
+                <text x="${x(fDeadbandLow) - 20}" y="232" class="plot-label">${format(fDeadbandLow, 3)}</text>
+                <text x="${x(fDeadbandHigh) - 20}" y="232" class="plot-label">${format(fDeadbandHigh, 3)}</text>
+                <text x="404" y="232" class="plot-label">${format(fViewMax, 3)} Hz</text>
+                <text x="12" y="${y(ratingMw) + 4}" class="plot-label">+${format(ratingMw, 1)} MW</text>
+                <text x="22" y="${y(0) - 8}" class="plot-label">0 MW</text>
+                <text x="12" y="${y(-ratingMw) + 4}" class="plot-label">-${format(ratingMw, 1)} MW</text>
+                <text x="${x(fDeadbandHigh) + 10}" y="72" class="plot-value">Deadband</text>
+                <text x="${x(fViewMin) + 42}" y="${y(ratingMw * 0.55)}" class="plot-value">Droop</text>
+                <text x="${x(fViewMax) - 102}" y="${y(-ratingMw * 0.55)}" class="plot-value">Droop</text>
+                <text x="245" y="44" class="plot-value">Frequency</text>
+                <text x="370" y="${y(0) - 10}" class="plot-value">Power</text>
+            `;
+        }
+
+        function renderPqPlot() {
+            const svg = document.getElementById('pq-plot');
+            const ratingMw = Math.max(Number(configuration?.plant_mw_rating || 1), 1);
+            const ratingMvar = Math.max(derivedKvarRating(ratingMw, configuration?.plant_power_factor) / 1000, 1);
+            const mvarMismatch = Number(state?.daily_profile?.MVAR_mismatch || 0);
+            const voltage = primaryVoltageKv();
+            const vMin = Number(configuration?.voltage_lower_limit_kv);
+            const vMax = Number(configuration?.voltage_upper_limit_kv);
+            const targetVoltage = Number(configuration?.base_system_voltage_kv);
+            const voltageDeadband = Number(configuration?.voltage_deadband_kv || 0);
+            const vDeadbandLow = targetVoltage - voltageDeadband;
+            const vDeadbandHigh = targetVoltage + voltageDeadband;
+            const x = value => 60 + ((value - vMin) / Math.max(vMax - vMin, 0.001)) * 400;
+            const y = value => 130 - (value / ratingMvar) * 80;
+            const px = Math.min(460, Math.max(60, x(voltage)));
+            const py = Math.min(210, Math.max(50, y(mvarMismatch)));
+            const curve = [
+                [x(vMin), y(ratingMvar)],
+                [x(targetVoltage), y(0)],
+                [x(vMax), y(-ratingMvar)]
+            ].map(([pointX, pointY]) => `${pointX},${pointY}`).join(' ');
+            const deadbandX = x(vDeadbandLow);
+            const deadbandWidth = Math.max(x(vDeadbandHigh) - deadbandX, 1);
+
+            svg.innerHTML = `
+                <rect x="${deadbandX}" y="50" width="${deadbandWidth}" height="160" class="deadband-fill"></rect>
+                ${svgLine(60, y(0), 460, y(0), 'axis')}
+                ${svgLine(x(targetVoltage), 50, x(targetVoltage), 210, 'target')}
+                ${svgLine(x(vDeadbandLow), 50, x(vDeadbandLow), 210, 'limit')}
+                ${svgLine(x(vDeadbandHigh), 50, x(vDeadbandHigh), 210, 'limit')}
+                ${svgLine(60, y(ratingMvar), 460, y(ratingMvar), 'limit')}
+                ${svgLine(60, y(-ratingMvar), 460, y(-ratingMvar), 'limit')}
+                <polyline points="${curve}" class="droop-curve"></polyline>
+                <circle cx="${px}" cy="${py}" r="8" class="point"></circle>
+                <text x="52" y="232" class="plot-label">${format(vMin, 3)} kV</text>
+                <text x="${x(targetVoltage) - 24}" y="232" class="plot-label">${format(targetVoltage, 3)}</text>
+                <text x="394" y="232" class="plot-label">${format(vMax, 3)} kV</text>
+                <text x="12" y="${y(ratingMvar) + 4}" class="plot-label">+${format(ratingMvar, 1)} MVAR</text>
+                <text x="22" y="${y(0) - 8}" class="plot-label">0 MVAR</text>
+                <text x="12" y="${y(-ratingMvar) + 4}" class="plot-label">-${format(ratingMvar, 1)} MVAR</text>
+                <text x="${x(vDeadbandHigh) + 10}" y="72" class="plot-value">Deadband</text>
+                <text x="245" y="34" class="plot-value">Voltage</text>
+                <text x="360" y="${y(0) - 10}" class="plot-value">MVAR</text>
+            `;
+        }
+
+        function renderRelationships() {
+            if (!configuration || !state) return;
+            const voltage = primaryVoltageKv();
+            const frequency = Number(state.frequency);
+            const balance = state.power_balance || {};
+            const kvar = derivedKvarRating(configuration.plant_mw_rating, configuration.plant_power_factor);
+            const profile = state.daily_profile || {};
+            const owner = state.components?.['transmission-owner-1'] || {};
+            const loadMeter = state.components?.['meter-load'] || {};
+            const transmissionMeter = state.components?.['meter-transmission'] || {};
+            const frequencyEffort = Number(profile.frequency_control_effort || 0) * 100;
+            const voltageEffort = Number(profile.voltage_control_effort || 0) * 100;
+            const mwMismatch = Number(profile.MW_mismatch || 0);
+            const mvarMismatch = Number(profile.MVAR_mismatch || 0);
+            const ownerReactive = Number(owner.reactive_MVAR ?? owner.base_reactive_MVAR ?? 0);
+            const pccPowerFactor = Number.isFinite(Number(transmissionMeter.power_factor))
+                ? Number(transmissionMeter.power_factor)
+                : Number(balance.power_factor);
+
+            document.getElementById('system-load-mw').textContent = `${format(balance.load_MW, 3)} MW`;
+            document.getElementById('system-load-mvar').textContent = `${format(balance.load_MVAR, 3)} MVAR load`;
+            document.getElementById('system-generation-mw').textContent = `${format(balance.generation_MW, 3)} MW`;
+            document.getElementById('system-generation-mvar').textContent = `${format(balance.generation_MVAR, 3)} MVAR generation`;
+            document.getElementById('system-export-mw').textContent = `${format(owner.load_MW ?? owner.active_power_MW, 3)} MW`;
+            document.getElementById('system-export-mvar').textContent = `${format(ownerReactive, 3)} MVAR required`;
+            document.getElementById('system-net-mw').textContent = `${format(balance.net_MW, 3)} MW`;
+            document.getElementById('system-net-mvar').textContent =
+                `${format(balance.net_MVAR, 3)} MVAR | PF ${format(balance.power_factor, 3)}`;
+
+            document.getElementById('vf-voltage').textContent = `${format(mwMismatch, 3)} MW`;
+            document.getElementById('vf-voltage-target').textContent =
+                `Load - generation - import`;
+            document.getElementById('vf-frequency').textContent = `${format(frequency, 3)} Hz`;
+            document.getElementById('vf-frequency-target').textContent =
+                `Target ${format(configuration.system_frequency_hz, 3)} Hz | Control ${format(frequencyEffort, 0)}%`;
+
+            document.getElementById('pq-mw').textContent = `${format(mvarMismatch, 3)} MVAR`;
+            document.getElementById('pq-mvar').textContent = `${format(voltage, 3)} kV`;
+            document.getElementById('pq-pf').textContent = format(pccPowerFactor, 3);
+            document.getElementById('pq-generation').textContent =
+                `Capability ${format((kvar || 0) / 1000, 3)} MVAR`;
+            document.getElementById('pq-load').textContent =
+                `Target ${format(configuration.base_system_voltage_kv, 3)} kV | Control ${format(voltageEffort, 0)}%`;
+            document.getElementById('pq-rating').textContent =
+                `PCC ${format(pccPowerFactor, 3)} | Load bus ${format(loadMeter.power_factor, 3)} | Net ${format(balance.net_power_factor, 3)}`;
+            if (profile.enabled) {
+                profileStatus.textContent =
+                    `24h profile running | Hour ${format(profile.simulated_hour, 2)} | Load ${format(profile.load_multiplier * 100, 0)}%`;
+            } else {
+                profileStatus.textContent = '24h profile off';
+            }
+
+            renderVfPlot();
+            renderPqPlot();
+        }
+
+        function renderConfiguration() {
+            if (!configuration) return;
+            setInput('config-frequency', configuration.system_frequency_hz);
+            setInput('config-frequency-deadband', configuration.frequency_deadband_hz);
+            setInput('config-frequency-upper', configuration.frequency_upper_limit_hz);
+            setInput('config-frequency-lower', configuration.frequency_lower_limit_hz);
+            setInput('config-voltage', configuration.base_system_voltage_kv);
+            setInput('config-voltage-deadband', configuration.voltage_deadband_kv);
+            setInput('config-voltage-upper', configuration.voltage_upper_limit_kv);
+            setInput('config-voltage-lower', configuration.voltage_lower_limit_kv);
+            setInput('config-oltc-steps', configuration.oltc_number_of_steps);
+            setInput('config-oltc-position', configuration.oltc_default_position);
+            setInput('config-oltc-step-percent', configuration.oltc_percent_per_step);
+            setInput('config-power-factor', configuration.plant_power_factor);
+            setInput('config-mw-rating', configuration.plant_mw_rating);
+            updateDerivedKvarRating();
+        }
+
+        function renderSetpoints() {
+            if (!setpoints) return;
+            const owner = (setpoints.transmission_owners || [])[0];
+            if (!owner) return;
+            document.querySelector('[data-component-id]').dataset.componentId = owner.component_id;
+            document.getElementById('setting-active-power').value = owner.active_power_MW ?? owner.export_MW ?? 0;
+            document.getElementById('setting-simulation-step').value = configuration?.simulation_timestep_ms ?? 100;
+            updateDerivedReactivePower();
+        }
+
+        async function loadEditors() {
+            const [configurationData, setpointData, faultData] = await Promise.all([
+                request('/api/config'),
+                request('/api/setpoints'),
+                request('/api/faults')
+            ]);
+            configuration = configurationData;
+            setpoints = setpointData;
+            faults = faultData.faults || [];
+            renderConfiguration();
+            renderSetpoints();
+            renderFaultControls();
+            renderRelationships();
+        }
+
+        async function loadLiveData() {
+            if (loading) return;
+            loading = true;
             try {
-                setMessage(`${action === 'open' ? 'Opening' : 'Closing'} ${id}...`);
-                await request(`/api/breakers/${id}/${action}`, { method: 'POST' });
-                await loadData();
+                const [modelData, stateData, simulationStatus, faultData] = await Promise.all([
+                    request('/api/model'),
+                    request('/api/state'),
+                    request('/api/simulation/status'),
+                    request('/api/faults')
+                ]);
+                model = modelData;
+                state = stateData;
+                faults = faultData.faults || [];
+                statusLine.textContent =
+                    `${simulationStatus.running ? 'Running' : 'Stopped'} | ` +
+                    `${simulationStatus.sampling_rate_ms} ms step | ` +
+                    `${format(simulationStatus.elapsed_seconds)} s elapsed`;
+                renderFaultControls();
+                renderRelationships();
             } catch (error) {
-                setMessage(`Breaker update failed: ${error.message}`, true);
+                statusLine.textContent = `Simulator unavailable: ${error.message}`;
+            } finally {
+                loading = false;
             }
         }
 
-        document.getElementById('step-btn').addEventListener('click', async () => {
+        configForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = document.getElementById('save-config-button');
+            const payload = {
+                ...configuration,
+                system_frequency_hz: Number(document.getElementById('config-frequency').value),
+                frequency_deadband_hz: Number(document.getElementById('config-frequency-deadband').value),
+                frequency_upper_limit_hz: Number(document.getElementById('config-frequency-upper').value),
+                frequency_lower_limit_hz: Number(document.getElementById('config-frequency-lower').value),
+                base_system_voltage_kv: Number(document.getElementById('config-voltage').value),
+                voltage_deadband_kv: Number(document.getElementById('config-voltage-deadband').value),
+                voltage_upper_limit_kv: Number(document.getElementById('config-voltage-upper').value),
+                voltage_lower_limit_kv: Number(document.getElementById('config-voltage-lower').value),
+                oltc_number_of_steps: Number(document.getElementById('config-oltc-steps').value),
+                oltc_default_position: Number(document.getElementById('config-oltc-position').value),
+                oltc_percent_per_step: Number(document.getElementById('config-oltc-step-percent').value),
+                plant_power_factor: Number(document.getElementById('config-power-factor').value),
+                plant_mw_rating: Number(document.getElementById('config-mw-rating').value),
+                simulation_timestep_ms: Number(document.getElementById('setting-simulation-step').value)
+            };
+            button.disabled = true;
+            configMessage.textContent = 'Applying plant requirements...';
             try {
-                setMessage('Running simulation step...');
-                await request('/api/simulate/step', { method: 'POST' });
-                await loadData();
+                const result = await request('/api/config/update', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                configMessage.textContent = `Plant requirements applied. ${result.component_count} components generated.`;
+                await Promise.all([loadLiveData(), loadEditors()]);
             } catch (error) {
-                setMessage(`Simulation step failed: ${error.message}`, true);
+                configMessage.textContent = `Plant requirements failed: ${error.message}`;
+            } finally {
+                button.disabled = false;
             }
         });
 
-        document.getElementById('reload-btn').addEventListener('click', async () => {
+        ['config-power-factor', 'config-mw-rating'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                updateDerivedKvarRating();
+                updateDerivedReactivePower();
+            });
+        });
+        document.getElementById('setting-active-power').addEventListener('input', updateDerivedReactivePower);
+
+        document.querySelectorAll('[data-profile-mode]').forEach(button => {
+            button.addEventListener('click', async () => {
+                const mode = button.dataset.profileMode;
+                button.disabled = true;
+                profileStatus.textContent = 'Updating 24h profile...';
+                try {
+                    await request('/api/simulation/daily-profile', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            mode,
+                            duration_seconds: mode === 'accelerated' ? 120 : undefined
+                        })
+                    });
+                    await loadLiveData();
+                } catch (error) {
+                    profileStatus.textContent = `24h profile failed: ${error.message}`;
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        });
+
+        faultTypeSelect.addEventListener('change', renderFaultTargetOptions);
+
+        document.getElementById('inject-fault-button').addEventListener('click', async () => {
+            const button = document.getElementById('inject-fault-button');
+            const definition = selectedFaultDefinition();
+            const targetId = faultTargetSelect.value;
+            if (!targetId) {
+                faultMessage.textContent = 'Select a valid fault target.';
+                return;
+            }
+            const payload = {
+                type: faultTypeSelect.value,
+                target_id: targetId,
+                description: faultDescriptionInput.value || undefined,
+            };
+            if (definition.parameter === 'multiplier') {
+                payload.multiplier = Number(faultParameterInput.value);
+            } else if (definition.parameter === 'value') {
+                payload.value = Number(faultParameterInput.value);
+            }
+            button.disabled = true;
+            faultMessage.textContent = 'Injecting fault...';
             try {
-                setMessage('Reloading model...');
+                await request('/api/faults/inject', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                faultMessage.textContent = 'Fault injected.';
+                faultDescriptionInput.value = '';
+                await Promise.all([loadLiveData(), loadEditors()]);
+            } catch (error) {
+                faultMessage.textContent = `Fault injection failed: ${error.message}`;
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        document.getElementById('clear-selected-fault-button').addEventListener('click', async () => {
+            const faultId = `${faultTypeSelect.value}:${faultTargetSelect.value}`;
+            const activeFault = faults.find(fault => fault.id === faultId);
+            if (!activeFault) {
+                faultMessage.textContent = 'No active fault matches the selected type and target.';
+                return;
+            }
+            try {
+                await request('/api/faults/clear', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({fault_id: activeFault.id})
+                });
+                faultMessage.textContent = 'Selected fault cleared.';
+                await Promise.all([loadLiveData(), loadEditors()]);
+            } catch (error) {
+                faultMessage.textContent = `Clear fault failed: ${error.message}`;
+            }
+        });
+
+        document.getElementById('clear-all-faults-button').addEventListener('click', async () => {
+            try {
+                await request('/api/faults/clear', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({})
+                });
+                faultMessage.textContent = 'All faults cleared.';
+                await Promise.all([loadLiveData(), loadEditors()]);
+            } catch (error) {
+                faultMessage.textContent = `Clear faults failed: ${error.message}`;
+            }
+        });
+
+        faultList.addEventListener('click', async event => {
+            const button = event.target.closest('[data-clear-fault-id]');
+            if (!button) return;
+            try {
+                await request('/api/faults/clear', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({fault_id: button.dataset.clearFaultId})
+                });
+                faultMessage.textContent = 'Fault cleared.';
+                await Promise.all([loadLiveData(), loadEditors()]);
+            } catch (error) {
+                faultMessage.textContent = `Clear fault failed: ${error.message}`;
+            }
+        });
+
+        document.getElementById('save-simulation-settings').addEventListener('click', async () => {
+            const button = document.getElementById('save-simulation-settings');
+            const row = setpointRows.querySelector('[data-component-id]');
+            const reactivePower = derivedMvarForActivePower();
+            const nextConfiguration = {
+                ...configuration,
+                simulation_timestep_ms: Number(document.getElementById('setting-simulation-step').value)
+            };
+            const values = {
+                active_power_MW: Number(document.getElementById('setting-active-power').value),
+                reactive_power_MVAR: reactivePower === null ? 0 : reactivePower
+            };
+            button.disabled = true;
+            setpointMessage.textContent = `Saving ${row.dataset.componentId}...`;
+            try {
+                await request('/api/config/update', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(nextConfiguration)
+                });
+                await request('/api/setpoints/update', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        component_id: row.dataset.componentId,
+                        setpoints: values
+                    })
+                });
+                setpointMessage.textContent = `${row.dataset.componentId} updated.`;
+                await Promise.all([loadLiveData(), loadEditors()]);
+            } catch (error) {
+                setpointMessage.textContent = `Setpoint update failed: ${error.message}`;
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        reloadButton.addEventListener('click', async () => {
+            reloadButton.disabled = true;
+            try {
                 await request('/api/model/reload', { method: 'POST' });
-                await loadData();
+                await Promise.all([loadLiveData(), loadEditors()]);
             } catch (error) {
-                setMessage(`Reload failed: ${error.message}`, true);
+                statusLine.textContent = `Reload failed: ${error.message}`;
+            } finally {
+                reloadButton.disabled = false;
             }
         });
 
-        document.getElementById('refresh-btn').addEventListener('click', loadData);
-        window.addEventListener('load', loadData);
-        window.setInterval(loadData, 1000);
+        refreshButton.addEventListener('click', loadLiveData);
+
+            window.addEventListener('load', async () => {
+            await Promise.all([loadLiveData(), loadEditors()]);
+            window.setInterval(loadLiveData, 250);
+        });
     </script>
 </body>
 </html>

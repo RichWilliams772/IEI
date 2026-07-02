@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Training Session Report",
+  "type": "object",
+  "required": ["session_id", "operator_name", "scenario_id", "final_score"],
+  "properties": {
+    "session_id": {"type": "string"},
+    "operator_name": {"type": "string"},
+    "scenario_id": {"type": "string"},
+    "final_score": {"type": "number"},
+    "correct_actions": {"type": "integer"},
+    "incorrect_actions": {"type": "integer"},
+    "alarms_acknowledged": {"type": "integer"},
+    "unacknowledged_alarms": {"type": "array"},
+    "time_to_recover": {"type": "number"},
+    "relay_trips": {"type": "array", "items": {"type": "string"}},
+    "breaker_operations": {"type": "array"},
+    "failed_operations": {"type": "array"},
+    "instructor_notes": {"type": "string"}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "undervoltage-relay-trips-feeder",
+  "name": "Undervoltage Relay Trips Feeder",
+  "description": "Applies a source sag deep enough for undervoltage relay operation.",
+  "events": [
+    {
+      "id": "event-undervoltage-trip",
+      "type": "source_voltage_sag",
+      "time_seconds": 5,
+      "target_id": "source-1",
+      "multiplier": 0.8,
+      "description": "Source voltage sag crosses the 27 relay pickup."
+    }
+  ],
+  "components": [],
+  "protection": []
+}

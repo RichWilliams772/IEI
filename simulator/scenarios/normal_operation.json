@@ -1,0 +1,9 @@
+{
+  "id": "normal-operation",
+  "name": "Normal Operation",
+  "description": "No scheduled events. All breakers closed and loads normal.",
+  "sampling_rate_ms": 16,
+  "components": [],
+  "protection": [],
+  "events": []
+}

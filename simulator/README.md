@@ -1,21 +1,19 @@
 # Electrical Diagram Simulator
 
-A simple educational single-line electrical diagram simulator with a continuously running FastAPI backend and a lightweight browser dashboard.
+A basic, continuously running single-line electrical simulator.
 
-This is not a full transient power-system simulator. It uses readable steady-state relationships so the model is easy to inspect, change, and test.
+The live site shows:
 
-## What It Simulates
+- the connected single-line diagram
+- energized and de-energized equipment
+- breaker open/closed state
+- voltage, current, kW, kVAR, kVA, power factor, and frequency
+- simple controls for breakers, the consumer load, and the generator
+- a flat table of every simulated point for logging and ML collection
 
-- Source voltage
-- Buses
-- Step-down and step-up transformer voltage math
-- Breaker open/close isolation
-- Load and consumer-load power calculations
-- Basic meter readings
-- Optional asynchronous generator state
-- Continuous background stepping at the model sampling rate
+This is an educational steady-state simulator, not a transient power-system or SCADA simulator.
 
-## Run It
+## Run
 
 From the repository root:
 
@@ -24,117 +22,443 @@ pip install -r simulator/requirements.txt
 python -m uvicorn simulator.backend.api:app --host 0.0.0.0 --port 8000
 ```
 
-Then open:
+Open:
 
 ```text
 http://localhost:8000/
 ```
 
-Other launch options:
+The backend simulation starts automatically. The browser refreshes the displayed state once per second.
 
-```bash
-python simulator/run_server.py
-```
-
-```bash
-simulator/run_server.bat
-```
-
-The backend starts the simulation loop automatically. The dashboard polls `/api/model`, `/api/state`, and `/api/simulation/status`.
-
-## Model File
-
-The example system is defined in:
+API documentation is available at:
 
 ```text
-simulator/example_model.json
+http://localhost:8000/docs
 ```
 
-The backend loads this file at startup through `ModelLoader.load_example_model()`.
-
-Current example components:
-
-- `source-1` - Utility Source, 13.8 kV
-- `bus-main` - Main Bus, 13.8 kV
-- `meter-main` - Main Meter, 13.8 kV
-- `transformer-t1` - Transformer, 13.8 kV to 480 V
-- `breaker-main` - Main breaker
-- `bus-load` - Load Bus, 480 V
-- `breaker-load` - Load-side breaker
-- `load-panel` - Load Panel, 480 V
-- `meter-load` - Load Meter, 480 V
-- `load-1` - 100 kW load at 0.9 power factor
-- `consumer-load-1` - 200 kW consumer load at 0.85 power factor
-- `async-generator-1` - 500 kW asynchronous generator, optional operation
-
-## How Points Are Connected
-
-The simulator uses a very simple single-line connection model:
-
-1. Components are connected left-to-right by their `position.x` value in `example_model.json`.
-2. Lower `x` values are upstream. Higher `x` values are downstream.
-3. If two components have the same `x`, `position.y` and then `id` are used only for stable ordering.
-4. The first source energizes the path.
-5. A transformer changes the current path voltage.
-6. A closed breaker passes voltage downstream.
-7. An open breaker stops voltage for everything downstream of that breaker.
-8. Loads consume power only when their section is energized.
-9. Meters read the energized section at their point on the line.
-
-This means the `position` field is not just visual. In this basic simulator, it is also the connection order.
-
-### Example Connection Order
-
-The default model behaves like this:
+## Project Structure
 
 ```text
-source-1
-  -> bus-main
-  -> meter-main
-  -> transformer-t1
-  -> breaker-main
-  -> bus-load
-  -> breaker-load
-  -> load-panel
-  -> meter-load
-  -> load-1
-  -> consumer-load-1
-  -> async-generator-1
+simulator/
+  README.md
+  example_model.json
+  scenario.json
+  system_config.json
+  requirements.txt
+  tests.py
+  schemas/
+    system_config.schema.json
+  backend/
+    api.py
+    models.py
+    services/
+      config_loader.py
+      component_factory.py
+      setpoints.py
+      model_loader.py
+      simulator.py
+      meters.py
+      protection.py
+      events.py
+  frontend/
+    index.html
 ```
 
-### Breaker Sections
+The live site only relies on the core model, state, status, and equipment-control APIs.
 
-`breaker-main` isolates the entire 480 V load side:
+## System Configuration
+
+Phase 1 adds a strict system configuration foundation. The example configuration is:
 
 ```text
-source-1 -> bus-main -> meter-main -> transformer-t1 -> breaker-main [OPEN]
-                                                          downstream off
+simulator/system_config.json
 ```
 
-When `breaker-main` is open:
+```json
+{
+  "number_of_gsus": 1,
+  "number_of_synchronous_generators": 1,
+  "number_of_asynchronous_generators": 1,
+  "number_of_transmission_owners": 1,
+  "system_frequency_hz": 60.0,
+  "base_system_voltage_kv": 13.8,
+  "simulation_timestep_ms": 100
+}
+```
 
-- upstream source/main bus/main meter remain energized
-- load bus, load breaker, load panel, load meter, loads, and generator are de-energized
+Allowed values:
 
-`breaker-load` isolates only the final load section:
+- `number_of_gsus`: 0 to 10
+- `number_of_synchronous_generators`: 0 to 10
+- `number_of_asynchronous_generators`: 0 to 10
+- `number_of_transmission_owners`: 1 to 5
+- `system_frequency_hz`: positive number, default 60.0
+- `base_system_voltage_kv`: positive number, default 13.8
+- `simulation_timestep_ms`: positive integer, default 100
+
+Unknown fields are rejected to catch misspelled configuration names.
+
+The matching JSON Schema is:
 
 ```text
-source-1 -> transformer-t1 -> breaker-main -> bus-load -> breaker-load [OPEN]
-                                                                 downstream off
+simulator/schemas/system_config.schema.json
 ```
 
-When `breaker-load` is open:
+Backend code can load and validate the default configuration with:
 
-- source, main bus, transformer, main breaker, and load bus remain energized
-- load panel, load meter, loads, and generator are de-energized
+```python
+from simulator.backend.services.config_loader import ConfigLoader
 
-Closing a breaker restores downstream voltage if every upstream breaker is closed and energized.
+config = ConfigLoader.load_default()
+```
 
-## Adding Or Moving Simulation Points
+An explicit file can be loaded with `ConfigLoader.load(path)`.
 
-To add a new point, add an object to `components` in `example_model.json`.
+Phase 1 established this configuration contract. Phase 2 now consumes it to generate the live model.
 
-Required fields:
+## Generated Components
+
+Phase 2 uses `system_config.json` to build the live model at startup and whenever `POST /api/model/reload` is called.
+
+The factory is:
+
+```text
+simulator/backend/services/component_factory.py
+```
+
+It generates:
+
+- synchronous generators
+- asynchronous generators
+- generator step-up transformers
+- transmission owners
+- breakers
+- buses
+- meters
+- the existing basic station-service loads
+
+IDs are deterministic and unique:
+
+```text
+sync-generator-1
+sync-generator-2
+async-generator-1
+gsu-1
+transmission-owner-1
+```
+
+The numeric suffix runs from 1 through the configured count.
+
+Generated synchronous generators expose:
+
+```text
+generator_id
+rated_MVA
+rated_voltage_kV
+active_power_setpoint_MW
+reactive_power_setpoint_MVAR
+target_power_factor
+governor_enabled
+AVR_enabled
+operational_state
+```
+
+Generated asynchronous generators expose:
+
+```text
+generator_id
+rated_MVA
+rated_voltage_kV
+reactive_power_capability_MVAR
+operational_state
+target_power_factor
+```
+
+Generated GSUs expose:
+
+```text
+transformer_id
+primary_voltage_kV
+secondary_voltage_kV
+rated_MVA
+impedance_percent
+tap_position
+operational_state
+```
+
+Generated transmission owners expose:
+
+```text
+owner_id
+owner_name
+interconnection_voltage_kV
+maximum_import_MW
+maximum_export_MW
+target_frequency_Hz
+target_voltage_pu
+```
+
+`GET /api/model` returns this generated model. With the example configuration it contains one synchronous generator, one asynchronous generator, one GSU, and one transmission owner, and uses the configured 100 ms timestep.
+
+Phase 2 generates equipment and metadata. Phase 3 adds editable setpoints. Expanded balance calculations still belong to Phase 4.
+
+## Operation Setpoints
+
+Phase 3 adds a small setpoint service:
+
+```text
+simulator/backend/services/setpoints.py
+```
+
+Read the complete setpoint table:
+
+```http
+GET /api/setpoints
+```
+
+Update one component or the system:
+
+```http
+POST /api/setpoints/update
+Content-Type: application/json
+```
+
+Synchronous generator example:
+
+```json
+{
+  "component_id": "sync-generator-1",
+  "setpoints": {
+    "MW_output": 60,
+    "MVAR_output": 20,
+    "power_factor": 0.95
+  }
+}
+```
+
+Asynchronous generator example:
+
+```json
+{
+  "component_id": "async-generator-1",
+  "setpoints": {
+    "reactive_support_MVAR": -10,
+    "power_factor": 0.9
+  }
+}
+```
+
+Transmission owner example:
+
+```json
+{
+  "component_id": "transmission-owner-1",
+  "setpoints": {
+    "import_MW": 125,
+    "export_MW": 0,
+    "voltage_target_pu": 1.02,
+    "frequency_target_Hz": 60.1
+  }
+}
+```
+
+System example:
+
+```json
+{
+  "component_id": "system",
+  "setpoints": {
+    "frequency_target_Hz": 60,
+    "voltage_target_kV": 13.8
+  }
+}
+```
+
+Validation rules:
+
+- component IDs must exist and support setpoints
+- synchronous-generator MW/MVAR magnitude cannot exceed rated MVA
+- asynchronous reactive support cannot exceed its MVAR capability
+- transmission import/export cannot exceed owner ratings
+- import and export cannot both be positive
+- power factor must be greater than 0 and no more than 1
+- frequency and voltage targets must be positive
+- unsupported fields and non-finite numbers are rejected
+
+Successful equipment updates are visible in:
+
+- `GET /api/setpoints`
+- `GET /api/model`
+- the component `setpoints` field in `GET /api/state`
+- the read-only Setpoints column in the browser variable table
+
+System targets are available under `/api/state.setpoints.system`. The frequency target is also used as the displayed system frequency.
+
+## Steady-State Simulation Math
+
+Phase 4 makes the simulation consume the generated equipment and operation setpoints.
+
+The implementation remains intentionally basic:
+
+- the system voltage target sets source voltage
+- transformers apply their primary/secondary voltage ratio
+- closed breakers propagate voltage
+- open breakers de-energize downstream points
+- synchronous-generator MW and MVAR setpoints become live output
+- asynchronous generators use rated real power plus their reactive-support setpoint when online
+- transmission-owner import is supply and export is demand
+- loads remain positive demand
+- frequency targets are displayed without dynamic frequency modeling
+
+Component state continues to use:
+
+- `real_power`: kW
+- `reactive_power`: kVAR
+- `apparent_power`: kVA
+- `power_factor`: calculated ratio
+- `voltage`: V
+- `frequency`: Hz
+
+Apparent power and actual power factor are calculated from:
+
+```text
+kVA = sqrt(kW^2 + kVAR^2)
+PF = abs(kW) / kVA
+```
+
+The system summary is returned under:
+
+```text
+GET /api/state
+power_balance
+```
+
+It contains:
+
+```text
+generation_MW
+generation_MVAR
+load_MW
+load_MVAR
+import_MW
+export_MW
+net_MW
+net_MVAR
+net_MVA
+power_factor
+source_balance_MW
+source_balance_MVAR
+```
+
+Balance sign convention:
+
+```text
+net MW = generation + imports - exports - loads
+net MVAR = generator support - load demand
+```
+
+`source_balance_MW` and `source_balance_MVAR` are the opposite of the net result. They show the simple residual the source would absorb or provide.
+
+Meters aggregate energized equipment in their rated-voltage section. Meter kVA and PF are calculated from the aggregated kW and kVAR rather than by adding individual kVA values.
+
+The browser variable table includes actual component values and a final System Balance row.
+
+Phase 4 does not include transient dynamics, waveforms, harmonics, detailed governors, detailed AVR behavior, or relay timing-curve models.
+
+## Configuration And Setpoint Panel
+
+Phase 5 completes the simple browser interface. It contains exactly three sections:
+
+1. Single-Line Diagram
+2. Live Simulation Variables
+3. Configuration / Setpoint Panel
+
+The configuration form edits:
+
+- number of GSUs
+- number of synchronous generators
+- number of asynchronous generators
+- number of transmission owners
+- system frequency
+- base voltage
+- simulation timestep
+
+Applying configuration validates the complete object, writes `system_config.json` atomically, regenerates the component model, and refreshes the diagram and setpoint rows.
+
+Configuration API:
+
+```http
+GET /api/config
+POST /api/config/update
+```
+
+`POST /api/config/update` accepts the complete system configuration:
+
+```json
+{
+  "number_of_gsus": 1,
+  "number_of_synchronous_generators": 1,
+  "number_of_asynchronous_generators": 1,
+  "number_of_transmission_owners": 1,
+  "system_frequency_hz": 60.0,
+  "base_system_voltage_kv": 13.8,
+  "simulation_timestep_ms": 100
+}
+```
+
+The setpoint editor creates one row for:
+
+- system targets
+- each synchronous generator
+- each asynchronous generator
+- each transmission owner
+
+Each row saves through `POST /api/setpoints/update`. Successful changes immediately update the live model and variable table.
+
+The frontend remains plain HTML, CSS, and JavaScript with no framework or dashboard dependency.
+
+## Single-Line Connections
+
+Components are connected in ascending `position.x` order from `example_model.json`.
+
+Lower `x` values are upstream. Higher `x` values are downstream. A breaker blocks all components after it when open.
+
+The default generated line is:
+
+```text
+System Source
+  -> Generation Bus
+  -> Generation Meter
+  -> Synchronous Generator 1
+  -> Asynchronous Generator 1
+  -> GSU 1
+  -> Main Breaker
+  -> Transmission Bus
+  -> Transmission Meter
+  -> Transmission Owner 1
+  -> Station Service Transformer
+  -> Load Breaker
+  -> Load Bus
+  -> Load Meter
+  -> 100 kW Load
+  -> 200 kW Consumer Load
+```
+
+Components remain ordered by `position.x`. The current simulator intentionally treats this as one educational line rather than a branch-flow network.
+
+### Breaker Behavior
+
+Opening `breaker-main` leaves the source, main bus, and main meter energized, then de-energizes the entire downstream 480 V side.
+
+Opening `breaker-load` leaves the source, transformer, main breaker, and load bus energized, then de-energizes the load panel and all later points.
+
+Closing a breaker restores downstream voltage when its upstream path is energized.
+
+## Adding A Simulation Point
+
+Add a component to `simulator/example_model.json`.
+
+Example bus:
 
 ```json
 {
@@ -146,26 +470,12 @@ Required fields:
 }
 ```
 
-Choose `position.x` based on where the point belongs in the single-line sequence:
+Choose `position.x` based on the electrical order:
 
-- put it before a breaker to make it upstream of that breaker
-- put it after a breaker to make it downstream of that breaker
-- put a meter at the point where you want section readings
-- put a load after the breaker that should control it
-
-For example, to add a second load controlled by `breaker-load`, give it an `x` value greater than `breaker-load`:
-
-```json
-{
-  "id": "load-2",
-  "type": "load",
-  "name": "Load 50 kW",
-  "position": {"x": 850, "y": 180},
-  "power_rating": 50,
-  "power_factor": 0.95,
-  "voltage_rating": "480 V"
-}
-```
+- place a point before a breaker to keep it upstream
+- place a point after a breaker to let that breaker isolate it
+- place a meter at the `x` location where it should read voltage and power
+- place a load after the breaker that should control it
 
 After editing the model, restart the server or call:
 
@@ -173,145 +483,23 @@ After editing the model, restart the server or call:
 POST /api/model/reload
 ```
 
-## Component Types
+## Core API
 
-### Source
-
-Provides the starting voltage for the single-line path.
-
-Important fields:
-
-- `voltage_rating`
-- `voltage_db`
-- `voltage_default`
-- `voltage_upper_limit`
-- `voltage_lower_limit`
-
-### Bus
-
-A named point on the line. It receives the current path voltage if energized.
-
-Important fields:
-
-- `voltage_rating`
-
-### Transformer
-
-Changes voltage based on `primary_voltage` and `secondary_voltage`.
-
-The default transformer maps:
-
-- 13.8 kV to 480 V
-- 480 V to 13.8 kV when used in reverse math
-
-Important fields:
-
-- `primary_voltage`
-- `secondary_voltage`
-- `turns_ratio` optional
-
-### Breaker
-
-Passes or blocks the energized path.
-
-Important fields:
-
-- `state`: `true` means closed, `false` means open
-
-### Load
-
-Consumes real power when energized.
-
-Important fields:
-
-- `power_rating` in kW
-- `power_factor`
-- `voltage_rating`
-
-### Consumer Load
-
-Same basic math as `load`, with optional unexpected draw.
-
-Important fields:
-
-- `power_rating` in kW
-- `power_factor`
-- `unexpected_draw_multiplier`
-- `is_unexpected_draw_active`
-
-### Meter
-
-Reports readings at its point in the line.
-
-Meter output includes:
-
-- `voltage` in V
-- `current` in A
-- `real_power` in kW
-- `reactive_power` in kVAR
-- `apparent_power` in kVA
-- `power_factor`
-- `frequency` in Hz
-- `energized`
-
-### Asynchronous Generator
-
-Can be toggled operational. This remains intentionally basic: when operational and energized, it reports configured real/reactive capability.
-
-Important fields:
-
-- `power_rating` in kW
-- `is_operational`
-- `target_power_factor`
-- `reactive_power_capability` in kVAR
-
-## API Endpoints
-
-### Dashboard
-
-```http
-GET /
-```
-
-Serves the browser dashboard.
-
-### API Info
-
-```http
-GET /api
-```
-
-Returns basic API metadata.
-
-### Health
-
-```http
-GET /health
-```
-
-Returns `{"status": "healthy"}`.
-
-### Model
+### Static Model
 
 ```http
 GET /api/model
 ```
 
-Returns the loaded model.
+Returns component IDs, names, types, positions, ratings, and configuration.
 
-```http
-POST /api/model/reload
-```
-
-Reloads `example_model.json`.
-
-### State
+### Live State
 
 ```http
 GET /api/state
 ```
 
-Returns current simulation state. The state is updated continuously in the background.
+Returns the current values for every simulation point.
 
 ### Simulation Status
 
@@ -319,15 +507,7 @@ Returns current simulation state. The state is updated continuously in the backg
 GET /api/simulation/status
 ```
 
-Returns whether the background simulation loop is running and the active sampling rate.
-
-### Manual Step
-
-```http
-POST /api/simulate/step
-```
-
-Runs one simulation step manually. This is mostly useful for debugging because the loop runs continuously.
+Returns the background-loop status, model sampling rate, timestamp, and elapsed time.
 
 ### Breakers
 
@@ -343,12 +523,10 @@ curl -X POST http://localhost:8000/api/breakers/breaker-main/open
 curl -X POST http://localhost:8000/api/breakers/breaker-main/close
 ```
 
-Invalid breaker IDs return `404`.
-
-### Consumer Load Unexpected Draw
+### Consumer Load
 
 ```http
-POST /api/consumer_load/{consumer_load_id}/unexpected_draw?unexpected_draw_active=true&multiplier=1.5
+POST /api/consumer_load/{id}/unexpected_draw?unexpected_draw_active=true&multiplier=1.5
 ```
 
 Example:
@@ -357,12 +535,10 @@ Example:
 curl -X POST "http://localhost:8000/api/consumer_load/consumer-load-1/unexpected_draw?unexpected_draw_active=true&multiplier=1.5"
 ```
 
-Invalid consumer load IDs return `404`.
-
-### Asynchronous Generator Operation
+### Generator
 
 ```http
-POST /api/async_generator/{generator_id}/operational?operational=true
+POST /api/async_generator/{id}/operational?operational=true
 ```
 
 Example:
@@ -371,155 +547,89 @@ Example:
 curl -X POST "http://localhost:8000/api/async_generator/async-generator-1/operational?operational=true"
 ```
 
-Invalid generator IDs return `404`.
+Invalid equipment IDs return a clear error response.
 
-## Units In `/api/state`
+## Live Variables
 
-The backend returns simple, consistent units:
-
-- `voltage`: volts
-- `current`: amps
-- `real_power`: kW
-- `reactive_power`: kVAR
-- `apparent_power`: kVA
-- `power_factor`: ratio from 0 to 1
-- `frequency`: Hz
-- `energized`: boolean
-
-## Accessing Points For Logging And ML
-
-Every simulation point is available through the API as JSON. The main endpoint for logging and ML collection is:
-
-```http
-GET /api/state
-```
-
-Use `/api/model` to get static metadata such as component names, types, positions, and ratings. Use `/api/state` to get live values.
-
-### Recommended Collection Pattern
-
-1. Call `GET /api/model` once when your logger starts.
-2. Store the component metadata by `id`.
-3. Poll `GET /api/state` at the rate you need.
-4. Flatten each component state into one row per timestamp and component.
-5. Write those rows to CSV, Parquet, a database, or a message queue.
-
-The simulator runs internally at `sampling_rate_ms`, currently 16 ms in `example_model.json`. Your logger does not need to poll that fast. For ML experiments, 250 ms, 500 ms, or 1 second sampling is usually easier to inspect.
-
-### Stable Point IDs
-
-The current model exposes these point IDs:
+Each item under `/api/state.components` includes the relevant fields from:
 
 ```text
-source-1
-bus-main
-meter-main
-transformer-t1
-breaker-main
-bus-load
-breaker-load
-load-panel
-meter-load
-load-1
-consumer-load-1
-async-generator-1
+id
+type
+name
+energized
+state
+voltage
+current
+real_power
+reactive_power
+apparent_power
+power_factor
+frequency
 ```
 
-Use the `id` field as the stable key in logs and ML datasets. Names are for display and can change more easily.
+Units:
 
-### Useful State Fields
+- voltage: V
+- current: A
+- real power: kW
+- reactive power: kVAR
+- apparent power: kVA
+- power factor: ratio from 0 to 1
+- frequency: Hz
+- energized: boolean
+- breaker state: `true` is closed, `false` is open
 
-Each component in `/api/state.components` uses this shape:
+## Logging And ML
 
-```json
-{
-  "id": "meter-load",
-  "type": "meter",
-  "name": "Load Meter",
-  "state": null,
-  "voltage": 480.0,
-  "current": 746.2,
-  "real_power": 300.0,
-  "reactive_power": 172.3,
-  "apparent_power": 346.4,
-  "power_factor": 0.866,
-  "frequency": 60.0,
-  "energized": true
-}
-```
+Use `/api/model` once for static metadata and poll `/api/state` for live values.
 
-Not every field is meaningful for every component. For example, breakers use `state`, loads use power fields, and meters summarize readings at their point.
+Recommended flow:
 
-### Suggested Flat Log Schema
+1. Read `/api/model` and index components by `id`.
+2. Poll `/api/state` at the desired collection interval.
+3. Write one row per timestamp and component.
+4. Join live rows to model metadata by component `id`.
 
-For logging and ML, flatten nested JSON into rows like this:
+Suggested flat schema:
 
 ```text
 timestamp,component_id,type,name,energized,state,voltage,current,real_power,reactive_power,apparent_power,power_factor,frequency
 ```
 
-Example row:
+The internal simulation defaults to a 16 ms step. A logger usually does not need to sample that quickly. Intervals from 250 ms to 1 second are easier to inspect and store.
 
-```text
-1719000000.123,meter-load,meter,Load Meter,true,,480.0,746.2,300.0,172.3,346.4,0.866,60.0
-```
-
-This row-based format works well for:
-
-- CSV exports
-- pandas DataFrames
-- time-series databases
-- feature generation
-- supervised ML labels joined by timestamp
-
-### Minimal Python Logger Example
-
-This example polls `/api/state` once per second and writes one CSV row per component.
+### Minimal Python Logger
 
 ```python
 import csv
+import json
 import time
 import urllib.request
-import json
 
 BASE_URL = "http://localhost:8000"
-OUTPUT_FILE = "simulator_points.csv"
-INTERVAL_SECONDS = 1.0
-
 FIELDS = [
-    "timestamp",
-    "component_id",
-    "type",
-    "name",
-    "energized",
-    "state",
-    "voltage",
-    "current",
-    "real_power",
-    "reactive_power",
-    "apparent_power",
-    "power_factor",
-    "frequency",
+    "timestamp", "component_id", "type", "name", "energized", "state",
+    "voltage", "current", "real_power", "reactive_power",
+    "apparent_power", "power_factor", "frequency",
 ]
 
 
-def get_json(path):
-    with urllib.request.urlopen(f"{BASE_URL}{path}", timeout=5) as response:
+def get_state():
+    with urllib.request.urlopen(f"{BASE_URL}/api/state", timeout=5) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
-with open(OUTPUT_FILE, "a", newline="") as file:
-    writer = csv.DictWriter(file, fieldnames=FIELDS)
-    if file.tell() == 0:
+with open("simulator_points.csv", "a", newline="") as output:
+    writer = csv.DictWriter(output, fieldnames=FIELDS)
+    if output.tell() == 0:
         writer.writeheader()
 
     while True:
-        state = get_json("/api/state")
-        timestamp = state.get("timestamp")
-
+        state = get_state()
         for component_id, point in state["components"].items():
             writer.writerow({
-                "timestamp": timestamp,
+                "timestamp": state["timestamp"],
                 "component_id": component_id,
                 "type": point.get("type"),
                 "name": point.get("name"),
@@ -533,64 +643,11 @@ with open(OUTPUT_FILE, "a", newline="") as file:
                 "power_factor": point.get("power_factor"),
                 "frequency": point.get("frequency"),
             })
-
-        file.flush()
-        time.sleep(INTERVAL_SECONDS)
+        output.flush()
+        time.sleep(1)
 ```
 
-### Joining State With Model Metadata
-
-For ML, you may want both live values and static model context. Join `/api/state` rows with `/api/model` by component `id`.
-
-Useful static fields from `/api/model`:
-
-- `type`
-- `name`
-- `position.x`
-- `position.y`
-- `voltage_rating`
-- `power_rating`
-- `power_factor`
-- breaker default `state`
-
-Example feature ideas:
-
-- voltage by point
-- current by meter
-- energized state by component
-- breaker open/closed state
-- load real/reactive/apparent power
-- consumer load unexpected draw state
-- distance/order from source using `position.x`
-
-### Labeling Events
-
-For simple ML experiments, use API actions to create known events:
-
-```bash
-curl -X POST http://localhost:8000/api/breakers/breaker-main/open
-curl -X POST http://localhost:8000/api/breakers/breaker-main/close
-curl -X POST http://localhost:8000/api/breakers/breaker-load/open
-curl -X POST http://localhost:8000/api/breakers/breaker-load/close
-curl -X POST "http://localhost:8000/api/consumer_load/consumer-load-1/unexpected_draw?unexpected_draw_active=true&multiplier=1.5"
-curl -X POST "http://localhost:8000/api/consumer_load/consumer-load-1/unexpected_draw?unexpected_draw_active=false"
-```
-
-Log the time when you trigger each action. That timestamp can become an event label such as:
-
-- `main_breaker_open`
-- `load_breaker_open`
-- `unexpected_consumer_draw`
-- `normal`
-
-### Practical Notes
-
-- Poll `/api/state` for live values.
-- Poll `/api/model` only when the model changes.
-- Use component `id`, not display `name`, as the dataset key.
-- Keep raw logs before feature engineering.
-- Store timestamps from `/api/state.timestamp` so all component rows from one sample share the same simulation time.
-- If you edit `example_model.json`, call `POST /api/model/reload` before collecting a new dataset.
+Use component `id` as the stable dataset key. Keep raw observations before feature engineering.
 
 ## Tests
 
@@ -600,12 +657,4 @@ Run:
 python simulator/tests.py
 ```
 
-The tests cover:
-
-- model loading
-- transformer step-down and step-up math
-- main and load breaker behavior
-- voltage restoration after breaker close
-- meter voltage/current/kW/kVAR/kVA/power factor/frequency/energized state
-- invalid IDs
-- dashboard and API endpoint smoke checks
+The tests cover system configuration validation and persistence, configuration-driven model regeneration, generated component counts and IDs, required equipment fields, setpoint updates and validation, voltage propagation, generator MW/MVAR/MVA/PF math, transmission import/export, system MW/MVAR balance, rated-section meter aggregation, generated `/api/model` data, live state, the three-section frontend, breaker controls, and invalid IDs.

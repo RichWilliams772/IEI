@@ -1,0 +1,17 @@
+{
+  "id": "source-voltage-sag",
+  "name": "Source Voltage Drops By 10%",
+  "description": "Applies a source voltage sag after five seconds.",
+  "events": [
+    {
+      "id": "event-source-sag-10",
+      "type": "source_voltage_sag",
+      "time_seconds": 5,
+      "target_id": "source-1",
+      "multiplier": 0.9,
+      "description": "Source voltage drops by 10%."
+    }
+  ],
+  "components": [],
+  "protection": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "consumer-load-increase",
+  "name": "Consumer Load Unexpectedly Increases By 50%",
+  "description": "Injects unexpected consumer load draw after five seconds.",
+  "events": [
+    {
+      "id": "event-consumer-load-plus-50",
+      "type": "sudden_load_increase",
+      "time_seconds": 5,
+      "target_id": "consumer-load-1",
+      "multiplier": 1.5,
+      "description": "Consumer load unexpectedly increases by 50%."
+    }
+  ],
+  "components": [],
+  "protection": []
+}

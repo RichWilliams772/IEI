@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operator Action",
+  "type": "object",
+  "required": ["action"],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "open_breaker",
+        "close_breaker",
+        "acknowledge_alarm",
+        "reset_relay",
+        "start_generator",
+        "stop_generator",
+        "load_scenario",
+        "emergency_shutdown"
+      ]
+    },
+    "component": {"type": "string"},
+    "value": {}
+  }
+}

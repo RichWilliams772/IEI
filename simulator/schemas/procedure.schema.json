@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operating Procedure",
+  "type": "object",
+  "required": ["id", "steps"],
+  "properties": {
+    "id": {"type": "string"},
+    "name": {"type": "string"},
+    "steps": {
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  }
+}

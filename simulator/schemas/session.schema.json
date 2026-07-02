@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Training Session",
+  "type": "object",
+  "required": ["session_id", "scenario_id", "started_at", "status", "operator_name", "timeline"],
+  "properties": {
+    "session_id": {"type": "string"},
+    "scenario_id": {"type": "string"},
+    "started_at": {"type": "number"},
+    "ended_at": {"type": ["number", "null"]},
+    "status": {
+      "type": "string",
+      "enum": ["READY", "RUNNING", "PAUSED", "COMPLETED", "FAILED", "ABORTED"]
+    },
+    "operator_name": {"type": "string"},
+    "active_scenario": {"type": "string"},
+    "operator_actions": {"type": "array"},
+    "alarms": {"type": "array"},
+    "score": {"type": "object"},
+    "timeline": {"type": "array"},
+    "final_result": {"type": ["string", "null"]},
+    "instructor_notes": {"type": "string"}
+  }
+}

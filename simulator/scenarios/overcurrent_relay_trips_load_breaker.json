@@ -1,0 +1,17 @@
+{
+  "id": "overcurrent-relay-trips-load-breaker",
+  "name": "Overcurrent Relay Trips Load Breaker",
+  "description": "Increases load enough for feeder overcurrent protection to trip.",
+  "events": [
+    {
+      "id": "event-load-overcurrent",
+      "type": "sudden_load_increase",
+      "time_seconds": 5,
+      "target_id": "consumer-load-1",
+      "multiplier": 2.0,
+      "description": "Consumer load increase drives load-feeder current above relay pickup."
+    }
+  ],
+  "components": [],
+  "protection": []
+}

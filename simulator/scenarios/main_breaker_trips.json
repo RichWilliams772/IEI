@@ -1,0 +1,16 @@
+{
+  "id": "main-breaker-trips",
+  "name": "Main Breaker Trips",
+  "description": "Opens the main breaker after five seconds.",
+  "events": [
+    {
+      "id": "event-main-breaker-trip",
+      "type": "breaker_failure",
+      "time_seconds": 5,
+      "target_id": "breaker-main",
+      "description": "Main breaker is opened for operator response training."
+    }
+  ],
+  "components": [],
+  "protection": []
+}

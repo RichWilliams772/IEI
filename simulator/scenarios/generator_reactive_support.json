@@ -1,0 +1,16 @@
+{
+  "id": "generator-reactive-support",
+  "name": "Generator Comes Online For Reactive Support",
+  "description": "Generator comes online after five seconds.",
+  "events": [
+    {
+      "id": "event-generator-online",
+      "type": "generator_online",
+      "time_seconds": 5,
+      "target_id": "async-generator-1",
+      "description": "Generator is placed online for reactive support."
+    }
+  ],
+  "components": [],
+  "protection": []
+}

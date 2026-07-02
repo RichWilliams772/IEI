@@ -1,0 +1,20 @@
+{
+  "number_of_gsus": 1,
+  "number_of_synchronous_generators": 1,
+  "number_of_asynchronous_generators": 1,
+  "number_of_transmission_owners": 1,
+  "system_frequency_hz": 60.0,
+  "frequency_deadband_hz": 0.017,
+  "frequency_upper_limit_hz": 61.0,
+  "frequency_lower_limit_hz": 59.0,
+  "base_system_voltage_kv": 345.0,
+  "voltage_deadband_kv": 0.0,
+  "voltage_upper_limit_kv": 347.0,
+  "voltage_lower_limit_kv": 343.0,
+  "oltc_number_of_steps": 33,
+  "oltc_default_position": 0,
+  "oltc_percent_per_step": 0.625,
+  "plant_power_factor": 0.95,
+  "plant_mw_rating": 200.0,
+  "simulation_timestep_ms": 100
+}

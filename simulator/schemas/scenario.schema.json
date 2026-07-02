@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iei.local/simulator/scenario.schema.json",
+  "title": "Electrical Training Simulator Scenario",
+  "type": "object",
+  "required": ["components", "protection", "events"],
+  "properties": {
+    "id": {"type": "string"},
+    "name": {"type": "string"},
+    "description": {"type": "string"},
+    "sampling_rate_ms": {"type": "integer", "minimum": 1},
+    "components": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/component"}
+    },
+    "protection": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/relay"}
+    },
+    "events": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/event"}
+    }
+  },
+  "$defs": {
+    "position": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"}
+      }
+    },
+    "component": {
+      "type": "object",
+      "required": ["id", "type", "name", "position"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {
+          "type": "string",
+          "enum": [
+            "source",
+            "bus",
+            "transformer",
+            "gsu",
+            "breaker",
+            "load",
+            "meter",
+            "consumer_load",
+            "synchronous_generator",
+            "async_generator",
+            "transmission_owner"
+          ]
+        },
+        "name": {"type": "string"},
+        "position": {"$ref": "#/$defs/position"},
+        "voltage_rating": {"type": "string"},
+        "power_rating": {"type": "number"},
+        "power_factor": {"type": "number", "minimum": 0, "maximum": 1},
+        "primary_voltage": {"type": "string"},
+        "secondary_voltage": {"type": "string"},
+        "turns_ratio": {"type": "number"},
+        "state": {"type": "boolean"},
+        "failed": {"type": "boolean"},
+        "expected_power": {"type": "number"},
+        "unexpected_draw_multiplier": {"type": "number"},
+        "is_unexpected_draw_active": {"type": "boolean"},
+        "is_operational": {"type": "boolean"},
+        "target_power_factor": {"type": "number", "minimum": 0, "maximum": 1},
+        "reactive_power_capability": {"type": "number"},
+        "voltage_db": {"type": "number"},
+        "voltage_default": {"type": "number"},
+        "voltage_upper_limit": {"type": "number"},
+        "voltage_lower_limit": {"type": "number"},
+        "frequency_db": {"type": "number"},
+        "frequency_default": {"type": "number"},
+        "frequency_upper_limit": {"type": "number"},
+        "frequency_lower_limit": {"type": "number"},
+        "generator_id": {"type": "string"},
+        "rated_MVA": {"type": "number"},
+        "rated_voltage_kV": {"type": "number"},
+        "active_power_setpoint_MW": {"type": "number"},
+        "reactive_power_setpoint_MVAR": {"type": "number"},
+        "governor_enabled": {"type": "boolean"},
+        "AVR_enabled": {"type": "boolean"},
+        "operational_state": {"type": "string"},
+        "reactive_power_capability_MVAR": {"type": "number"},
+        "reactive_power_setpoint_MVAR": {"type": "number"},
+        "transformer_id": {"type": "string"},
+        "primary_voltage_kV": {"type": "number"},
+        "secondary_voltage_kV": {"type": "number"},
+        "impedance_percent": {"type": "number"},
+        "tap_position": {"type": "integer"},
+        "owner_id": {"type": "string"},
+        "owner_name": {"type": "string"},
+        "interconnection_voltage_kV": {"type": "number"},
+        "maximum_import_MW": {"type": "number"},
+        "maximum_export_MW": {"type": "number"},
+        "target_frequency_Hz": {"type": "number"},
+        "target_voltage_pu": {"type": "number"},
+        "import_setpoint_MW": {"type": "number"},
+        "export_setpoint_MW": {"type": "number"}
+      }
+    },
+    "relay": {
+      "type": "object",
+      "required": ["id", "type", "name", "monitored_component_id", "controlled_breaker_id", "pickup"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {
+          "type": "string",
+          "enum": ["50", "51", "27", "59", "81U", "81O"]
+        },
+        "name": {"type": "string"},
+        "monitored_component_id": {"type": "string"},
+        "controlled_breaker_id": {"type": "string"},
+        "pickup": {"type": "number"},
+        "delay_seconds": {"type": "number", "minimum": 0},
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["id", "type", "time_seconds", "target_id"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {
+          "type": "string",
+          "enum": [
+            "sudden_load_increase",
+            "sudden_load_decrease",
+            "breaker_failure",
+            "source_voltage_sag",
+            "transformer_outage",
+            "generator_offline",
+            "generator_online",
+            "frequency_excursion"
+          ]
+        },
+        "time_seconds": {"type": "number", "minimum": 0},
+        "target_id": {"type": "string"},
+        "value": {"type": "number"},
+        "multiplier": {"type": "number"},
+        "duration_seconds": {"type": "number", "minimum": 0},
+        "description": {"type": "string"}
+      }
+    }
+  }
+}

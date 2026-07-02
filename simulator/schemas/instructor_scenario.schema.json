@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Instructor Authored Scenario",
+  "type": "object",
+  "required": [
+    "scenario_id",
+    "name",
+    "description",
+    "difficulty",
+    "estimated_duration_minutes",
+    "learning_objectives",
+    "initial_system_state",
+    "events",
+    "expected_operator_actions",
+    "scoring_rules",
+    "pass_fail_criteria",
+    "instructor_notes"
+  ],
+  "properties": {
+    "scenario_id": {"type": "string"},
+    "name": {"type": "string"},
+    "description": {"type": "string"},
+    "difficulty": {"type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"]},
+    "estimated_duration_minutes": {"type": "number", "minimum": 0},
+    "learning_objectives": {"type": "array", "items": {"type": "string"}},
+    "initial_system_state": {
+      "type": "object",
+      "properties": {
+        "components": {"type": "array"},
+        "protection": {"type": "array"}
+      }
+    },
+    "events": {"type": "array"},
+    "expected_operator_actions": {"type": "array"},
+    "scoring_rules": {"type": "array"},
+    "pass_fail_criteria": {"type": "object"},
+    "instructor_notes": {"type": "string"}
+  }
+}
