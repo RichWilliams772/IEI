@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.ai.analyzer import analyze_system
 from datetime import datetime
+import os
 import requests
 import traceback
 
@@ -10,16 +11,21 @@ app = FastAPI(title="Intelligent Energy Monitoring Platform")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:8081",
-    "http://127.0.0.1:8081",],
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+        "http://localhost:8081",
+        "http://127.0.0.1:8081",
+        "https://iei-ten.vercel.app",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-SIMULATOR_URL = "http://127.0.0.1:8000/api/state"
+SIMULATOR_URL = os.getenv(
+    "SIMULATOR_URL",
+    "http://127.0.0.1:8000/api/state",
+)
 
 history = []
 latest_data = None
@@ -29,28 +35,46 @@ def generate_telemetry():
     global latest_data
 
     try:
-        response = requests.get(SIMULATOR_URL, timeout=2)
+        print("Simulator URL:", SIMULATOR_URL)
+
+        response = requests.get(
+            SIMULATOR_URL,
+            timeout=10,
+        )
         response.raise_for_status()
 
         state = response.json()
 
         components = state.get("components", {})
-        meter = (components.get("meter-load") or components.get("meter_load") or components.get("meter")
-)
+
+        meter = (
+            components.get("meter-load")
+            or components.get("meter_load")
+            or components.get("meter")
+        )
 
         if not meter:
-            raise KeyError("Could not find meter-load in simulator response")
+            raise KeyError(
+                "Could not find meter-load in simulator response"
+            )
 
         latest_data = {
             "timestamp": datetime.now().isoformat(),
             "voltage": round(float(meter.get("voltage", 0)), 2),
             "current": round(float(meter.get("current", 0)), 2),
             "frequency": round(float(meter.get("frequency", 0)), 2),
-            "active_power": round(float(meter.get("real_power", 0)), 2),
-            "reactive_power": round(float(meter.get("reactive_power", 0)), 2),
-            "equipment_health": 100 if meter.get("energized") else 0,
+            "active_power": round(
+                float(meter.get("real_power", 0)),
+                2,
+            ),
+            "reactive_power": round(
+                float(meter.get("reactive_power", 0)),
+                2,
+            ),
+            "equipment_health": 100
+            if meter.get("energized")
+            else 0,
             "components": components,
-            
         }
 
         return latest_data
@@ -68,6 +92,7 @@ def generate_telemetry():
             "active_power": 0,
             "reactive_power": 0,
             "equipment_health": 0,
+            "components": {},
         }
 
 
