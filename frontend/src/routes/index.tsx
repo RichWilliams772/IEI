@@ -89,11 +89,11 @@ function Dashboard() {
     const fetchBackendData = async () => {
       try {
         const dashboardResponse = await fetch(
-          "http://127.0.0.1:8002/dashboard"
+          "https://iei-backend-euw5.onrender.com/dashboard"
         );
 
         const historyResponse = await fetch(
-          "http://127.0.0.1:8002/history"
+          "https://iei-backend-euw5.onrender.com/history"
         );
 
         const dashboardData = await dashboardResponse.json();
