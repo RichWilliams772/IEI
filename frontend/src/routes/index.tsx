@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import {
   Activity, AlertTriangle, Brain, Cpu, Gauge, Sparkles, Thermometer,
   Waves, Zap, ShieldCheck, TrendingUp, TrendingDown, CircleDot,
-  Factory, Wind, Sun, Battery, ArrowRight,
+  Factory, Wind, Sun, Moon, Battery, ArrowRight,
 } from "lucide-react";
 import {
   AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   RadialBarChart, RadialBar, PolarAngleAxis,
 } from "recharts";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -42,6 +43,8 @@ function Dashboard() {
 
   const [dashboard, setDashboard] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
+
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   const [activePage, setActivePage] = useState("Overview");
 
@@ -110,14 +113,20 @@ function Dashboard() {
     return () => clearInterval(interval);
   }, []);
 
-  
+
     // Show login screen until authenticated
   if (!isLoggedIn) {
     return <LoginScreen onLogin={() => setIsLoggedIn(true)} />;
   }
 
   return (
-    <div className="min-h-screen bg-obsidian text-slate-200 font-sans">
+    <div
+  className={`min-h-screen font-sans transition-colors duration-300 ${
+    theme === "dark"
+      ? "bg-obsidian text-slate-200"
+      : "bg-slate-100 text-slate-900"
+  }`}
+>
       <div className="fixed inset-0 pointer-events-none -z-10">
         <div className="absolute -top-40 -left-40 size-[520px] rounded-full bg-neon/15 blur-3xl" />
         <div className="absolute top-40 -right-40 size-[520px] rounded-full bg-energy/10 blur-3xl" />
@@ -128,6 +137,8 @@ function Dashboard() {
         now={now}
         activePage={activePage}
         setActivePage={setActivePage}
+        theme={theme}
+        setTheme={setTheme}
         onLogout={() => {
           localStorage.removeItem("iei_auth");
           setIsLoggedIn(false);
@@ -155,9 +166,9 @@ function Dashboard() {
             </div>
           </>
         )}
-
-        {activePage === "Telemetry" && (
-          <TelemetryCard
+                {activePage === "Telemetry" && (
+          <TelemetryPage
+            dashboard={dashboard}
             data={history.length > 0 ? history : series}
           />
         )}
@@ -167,24 +178,21 @@ function Dashboard() {
         )}
 
         {activePage === "Alerts" && (
-          <AlertsCard dashboard={dashboard} />
+          <AlertsPage dashboard={dashboard} />
         )}
 
         {activePage === "Reports" && (
-          <Glass className="p-6">
-            <h2 className="text-xl font-bold text-white">
-              Reports
-            </h2>
-
-            <p className="text-sm text-slate-400 mt-2">
-              AI-generated system reports will appear here.
-            </p>
-          </Glass>
+          <ReportsPage
+            dashboard={dashboard}
+            history={history}
+          />
         )}
       </main>
     </div>
   );
 }
+
+        
 
 
 
@@ -283,11 +291,15 @@ function Header({
   now,
   activePage,
   setActivePage,
+  theme,
+  setTheme,
   onLogout,
 }: {
   now: Date;
   activePage: string;
   setActivePage: (page: string) => void;
+  theme: "dark" | "light";
+  setTheme: (theme: "dark" | "light") => void;
   onLogout: () => void;
 }) {
   return (
@@ -332,6 +344,20 @@ function Header({
         {/* Right Side */}
         <div className="flex items-center gap-3">
           <StatusBadge />
+          <button
+  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+  className="hidden sm:inline-flex items-center justify-center size-9 rounded-lg
+             bg-white/5 border border-white/10
+             text-slate-300 hover:text-white
+             hover:bg-white/10 transition"
+  aria-label="Toggle theme"
+>
+  {theme === "dark" ? (
+    <Sun className="size-4" />
+  ) : (
+    <Moon className="size-4" />
+  )}
+</button>
 
           <button
             onClick={onLogout}
@@ -620,7 +646,599 @@ function TelemetryCard({ data }: { data: any[] }) {
 </Glass>
   );
 }
-/* ───────────────────────── Component Details ───────────────────────── */
+/* ───────────────────────── Telemetry Page ───────────────────────── */
+
+function TelemetryPage({
+  dashboard,
+  data,
+}: {
+  dashboard: any;
+  data: any[];
+}) {
+  const [timeRange, setTimeRange] = useState("Last Hour");
+
+  const voltage = Number(dashboard?.voltage ?? 0);
+  const current = Number(dashboard?.current ?? 0);
+  const frequency = Number(dashboard?.frequency ?? 0);
+  const activePower = Number(dashboard?.active_power ?? 0);
+  const reactivePower = Number(dashboard?.reactive_power ?? 0);
+
+  const powerFactor =
+    activePower > 0
+      ? activePower /
+        Math.sqrt(
+          activePower * activePower +
+            reactivePower * reactivePower
+        )
+      : 0;
+
+  const chartData = data.map((item) => ({
+    time: item.timestamp
+      ? new Date(item.timestamp).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : item.t,
+
+    activePower: Number(
+      item.active_power ?? item.power ?? 0
+    ),
+
+    reactivePower: Number(
+      item.reactive_power ?? item.load ?? 0
+    ),
+  }));
+
+  const lastPoint = chartData[chartData.length - 1];
+
+  const forecastData = lastPoint
+    ? Array.from({ length: 5 }, (_, index) => ({
+        time: `+${index + 1}`,
+        activePower: null,
+        reactivePower: null,
+        forecastPower:
+          lastPoint.activePower + (index + 1) * 5,
+      }))
+    : [];
+
+  const combinedData = [
+    ...chartData.map((item, index) => ({
+      ...item,
+      forecastPower:
+        index === chartData.length - 1
+          ? item.activePower
+          : null,
+    })),
+    ...forecastData,
+  ];
+
+  const loadPercentage = Math.min(
+    100,
+    Math.round((current / 800) * 100)
+  );
+
+  const reactivePercentage = Math.min(
+    100,
+    Math.round((reactivePower / 250) * 100)
+  );
+
+  const equipmentHealth = Number(
+    dashboard?.equipment_health ?? 0
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">
+            Telemetry Monitoring
+          </h1>
+
+          <p className="mt-1 text-sm text-slate-400">
+            Live electrical measurements, historical trends,
+            and predictive forecasting
+          </p>
+        </div>
+
+        <select
+          value={timeRange}
+          onChange={(event) =>
+            setTimeRange(event.target.value)
+          }
+          className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-sm text-white outline-none"
+        >
+          <option>Last 15 Minutes</option>
+          <option>Last Hour</option>
+          <option>Last 24 Hours</option>
+          <option>Last 7 Days</option>
+        </select>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <TelemetryMetric
+          label="Voltage"
+          value={voltage.toFixed(2)}
+          unit="V"
+          status="Stable"
+        />
+
+        <TelemetryMetric
+          label="Current"
+          value={current.toFixed(2)}
+          unit="A"
+          status={
+            current > 750 ? "Elevated" : "Normal"
+          }
+        />
+
+        <TelemetryMetric
+          label="Frequency"
+          value={frequency.toFixed(2)}
+          unit="Hz"
+          status={
+            frequency >= 59.8 && frequency <= 60.2
+              ? "Stable"
+              : "Warning"
+          }
+        />
+
+        <TelemetryMetric
+          label="Power Factor"
+          value={powerFactor.toFixed(2)}
+          unit=""
+          status={
+            powerFactor >= 0.9
+              ? "Efficient"
+              : "Needs Review"
+          }
+        />
+      </div>
+
+      {/* Main Chart */}
+      <Glass className="p-5">
+        <div className="mb-5">
+          <h2 className="font-display text-lg font-bold text-white">
+            Power Trend Analysis
+          </h2>
+
+          <p className="text-sm text-slate-400">
+            Active, reactive, and AI forecasted power
+          </p>
+        </div>
+
+        <ResponsiveContainer width="100%" height={360}>
+          <AreaChart data={combinedData}>
+            <CartesianGrid
+              stroke="#334155"
+              strokeDasharray="3 3"
+              opacity={0.25}
+            />
+
+            <XAxis
+              dataKey="time"
+              axisLine={false}
+              tickLine={false}
+              minTickGap={30}
+            />
+
+            <YAxis
+              axisLine={false}
+              tickLine={false}
+            />
+
+            <Tooltip
+              contentStyle={{
+                background: "#111827",
+                border: "1px solid #334155",
+                borderRadius: "10px",
+              }}
+            />
+
+            <Area
+              type="natural"
+              dataKey="activePower"
+              name="Active Power"
+              stroke="#22c55e"
+              fill="#22c55e"
+              fillOpacity={0.15}
+              connectNulls={false}
+            />
+
+            <Area
+              type="natural"
+              dataKey="reactivePower"
+              name="Reactive Power"
+              stroke="#3b82f6"
+              fill="#3b82f6"
+              fillOpacity={0.08}
+              connectNulls={false}
+            />
+
+            <Line
+              type="natural"
+              dataKey="forecastPower"
+              name="AI Forecast"
+              stroke="#f59e0b"
+              strokeWidth={3}
+              strokeDasharray="8 4"
+              dot={false}
+              connectNulls={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </Glass>
+
+      {/* Gauges */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <TelemetryGauge
+          label="System Load"
+          value={loadPercentage}
+          detail={`${current.toFixed(2)} A`}
+        />
+
+        <TelemetryGauge
+          label="Reactive Demand"
+          value={reactivePercentage}
+          detail={`${reactivePower.toFixed(2)} kVAR`}
+        />
+
+        <TelemetryGauge
+          label="Equipment Health"
+          value={equipmentHealth}
+          detail={
+            equipmentHealth >= 90
+              ? "Optimal"
+              : equipmentHealth >= 70
+              ? "Monitor"
+              : "Critical"
+          }
+        />
+      </div>
+
+      {/* AI Insights */}
+      <Glass className="p-5">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="grid size-9 place-items-center rounded-lg border border-neon/20 bg-neon/10 text-neon">
+            <Brain className="size-4" />
+          </div>
+
+          <div>
+            <h2 className="font-display font-bold text-white">
+              AI Telemetry Insights
+            </h2>
+            <p className="text-xs text-slate-400">
+              Automated interpretation of live system behavior
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <TelemetryInsight
+            title="Voltage Stability"
+            description={
+              voltage >= 450 && voltage <= 14000
+                ? "Voltage remains within the expected operating range."
+                : "Voltage deviation requires operator review."
+            }
+          />
+
+          <TelemetryInsight
+            title="Current Loading"
+            description={
+              current > 750
+                ? "Current draw is elevated. Review feeder loading."
+                : "Current demand remains within normal limits."
+            }
+          />
+
+          <TelemetryInsight
+            title="Power Quality"
+            description={
+              powerFactor >= 0.9
+                ? "Power factor indicates efficient electrical operation."
+                : "Power factor correction may improve system efficiency."
+            }
+          />
+
+          <TelemetryInsight
+            title="Forecast"
+            description={`Projected active power may reach approximately ${
+              activePower + 25
+            } kW over the next five intervals.`}
+          />
+        </div>
+      </Glass>
+    </div>
+  );
+}
+/*__________________________Helper Function________________*/
+function TelemetryMetric({
+  label,
+  value,
+  unit,
+  status,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  status: string;
+}) {
+  return (
+    <Glass className="p-4">
+      <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+        {label}
+      </div>
+
+      <div className="mt-2 flex items-end gap-2">
+        <div className="font-display text-2xl font-bold text-white">
+          {value}
+        </div>
+
+        {unit && (
+          <div className="pb-1 text-xs text-slate-400">
+            {unit}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3 text-xs font-semibold text-energy">
+        {status}
+      </div>
+    </Glass>
+  );
+}
+
+function TelemetryGauge({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: number;
+  detail: string;
+}) {
+  const normalizedValue = Math.max(
+    0,
+    Math.min(100, value)
+  );
+
+  return (
+    <Glass className="p-5">
+      <div className="flex items-center justify-between">
+        <div className="text-sm font-bold text-white">
+          {label}
+        </div>
+
+        <div className="font-display text-lg font-bold text-white">
+          {normalizedValue}%
+        </div>
+      </div>
+
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/5">
+        <div
+          className="h-full bg-energy transition-all duration-500"
+          style={{ width: `${normalizedValue}%` }}
+        />
+      </div>
+
+      <div className="mt-3 text-xs text-slate-400">
+        {detail}
+      </div>
+    </Glass>
+  );
+}
+
+function TelemetryInsight({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
+      <div className="text-sm font-bold text-white">
+        {title}
+      </div>
+
+      <div className="mt-2 text-xs leading-relaxed text-slate-400">
+        {description}
+      </div>
+    </div>
+  );
+}
+/* ───────────────────────── Alerts Page ───────────────────────── */
+function AlertsPage({
+  dashboard,
+}: {
+  dashboard: any;
+}) {
+  const alerts =
+  dashboard?.alerts?.length > 0
+    ? dashboard.alerts
+    : [
+        {
+          title: "Transformer T1 Overheating",
+          severity: "Critical",
+          component: "Transformer T1",
+          time: "2 minutes ago",
+          ai_reason:
+            "Transformer temperature has exceeded the recommended operating threshold.",
+          recommendation:
+            "Reduce transformer loading and schedule immediate inspection.",
+        },
+        {
+          title: "Power Factor Degradation",
+          severity: "Warning",
+          component: "Main Bus",
+          time: "8 minutes ago",
+          ai_reason:
+            "Power factor has remained below 0.90 for several minutes.",
+          recommendation:
+            "Investigate connected loads and capacitor bank operation.",
+        },
+        {
+          title: "Voltage Fluctuation",
+          severity: "Info",
+          component: "Utility Source",
+          time: "15 minutes ago",
+          ai_reason:
+            "Minor voltage oscillations detected but still within acceptable limits.",
+          recommendation:
+            "Continue monitoring. No immediate action required.",
+        },
+      ];
+
+  const [selectedAlert, setSelectedAlert] = useState(
+    alerts.length ? alerts[0] : null
+  );
+
+  useEffect(() => {
+    if (alerts.length && !selectedAlert) {
+      setSelectedAlert(alerts[0]);
+    }
+  }, [alerts]);
+
+  return (
+    <div className="space-y-6">
+
+      <div>
+        <h1 className="text-2xl font-bold text-white">
+          Alert Management Center
+        </h1>
+
+        <p className="text-sm text-slate-400 mt-1">
+          Live alarms, AI diagnosis and operator recommendations.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+        <Glass className="p-5">
+
+          <h2 className="font-bold text-white mb-4">
+            Active Alerts
+          </h2>
+
+          <div className="space-y-3">
+
+            {alerts.length === 0 && (
+              <div className="text-slate-400 text-sm">
+                No active alerts.
+              </div>
+            )}
+
+            {alerts.map((alert: any, index: number) => (
+
+              <button
+                key={index}
+                onClick={() => setSelectedAlert(alert)}
+                className="w-full text-left rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] p-4 transition"
+              >
+
+                <div className="flex justify-between">
+
+                  <div className="font-semibold text-white">
+                    {alert.title}
+                  </div>
+
+                  <div className="text-xs text-warning">
+                    {alert.severity}
+                  </div>
+
+                </div>
+
+                <div className="text-xs text-slate-400 mt-2">
+                  {alert.time}
+                </div>
+
+              </button>
+
+            ))}
+
+          </div>
+
+        </Glass>
+
+        <Glass className="p-5 xl:col-span-2">
+
+          {selectedAlert ? (
+
+            <>
+
+              <h2 className="text-xl font-bold text-white">
+                {selectedAlert.title}
+              </h2>
+
+              <div className="grid grid-cols-2 gap-5 mt-6">
+
+                <DetailRow
+                  label="Severity"
+                  value={selectedAlert.severity}
+                />
+
+                <DetailRow
+                  label="Status"
+                  value="Active"
+                />
+
+                <DetailRow
+                  label="Detected"
+                  value={selectedAlert.time}
+                />
+
+                <DetailRow
+                  label="Equipment"
+                  value={selectedAlert.component}
+                />
+
+              </div>
+
+              <div className="mt-8 rounded-xl bg-neon/10 border border-neon/20 p-5">
+
+                <div className="text-xs uppercase tracking-widest text-neon font-bold">
+                  AI Root Cause
+                </div>
+
+                <div className="mt-2 text-slate-300">
+                  {selectedAlert.ai_reason}
+                </div>
+
+              </div>
+
+              <div className="mt-5 rounded-xl bg-warning/10 border border-warning/20 p-5">
+
+                <div className="text-xs uppercase tracking-widest text-warning font-bold">
+                  Recommended Action
+                </div>
+
+                <div className="mt-2 text-slate-300">
+                  {selectedAlert.recommendation}
+                </div>
+
+              </div>
+
+            </>
+
+          ) : (
+
+            <div className="text-slate-400">
+              Select an alert.
+            </div>
+
+          )}
+
+        </Glass>
+
+      </div>
+
+    </div>
+  );
+}
+/* ───────────────────────── Equipment Dashboard ───────────────────────── */
+
 function ComponentsCard({ dashboard }: { dashboard: any }) {
   const components = dashboard?.components ?? {};
   const componentEntries = Object.entries(components);
@@ -635,38 +1253,79 @@ function ComponentsCard({ dashboard }: { dashboard: any }) {
 
   const selectedComponent: any = components[selectedKey];
 
+  const voltage = Number(selectedComponent?.voltage ?? 0);
+  const current = Number(selectedComponent?.current ?? 0);
+  const frequency = Number(selectedComponent?.frequency ?? 60);
+  const realPower = Number(selectedComponent?.real_power ?? 0);
+  const reactivePower = Number(selectedComponent?.reactive_power ?? 0);
+  const powerFactor = Number(selectedComponent?.power_factor ?? 1);
+
+  let health = 100;
+
+  if (selectedComponent?.energized === false) {
+    health = 0;
+  } else {
+    if (voltage > 0 && (voltage < 450 || voltage > 14000)) health -= 15;
+    if (current > 750) health -= 20;
+    if (frequency < 59.8 || frequency > 60.2) health -= 15;
+    if (realPower > 250) health -= 10;
+    if (reactivePower > 150) health -= 10;
+    if (powerFactor < 0.85) health -= 10;
+  }
+
+  health = Math.max(0, Math.min(100, health));
+
+  const failureRisk =
+    health < 70 ? "High" : health < 90 ? "Medium" : "Low";
+
+  const maintenancePriority =
+    failureRisk === "High" ? "Immediate" : failureRisk === "Medium" ? "Medium" : "Low";
+
+  const nextInspection =
+    failureRisk === "High" ? "Within 24 hours" : failureRisk === "Medium" ? "7 days" : "30 days";
+
+  const recommendation =
+    failureRisk === "High"
+      ? "Schedule immediate inspection and reduce equipment loading."
+      : failureRisk === "Medium"
+      ? "Monitor electrical loading and schedule preventive maintenance."
+      : "Continue normal monitoring.";
+
+  const healthColor =
+    health >= 95 ? "bg-energy" : health >= 80 ? "bg-warning" : "bg-red-500";
+
   return (
-    <Glass className="p-5">
-      <div className="flex items-center gap-3 mb-4">
+    <Glass className="p-5 lg:col-span-2">
+      <div className="flex items-center gap-3 mb-5">
         <div className="size-9 rounded-lg bg-energy/10 border border-energy/20 grid place-items-center text-energy">
           <Cpu className="size-4" />
         </div>
 
         <div>
           <h2 className="font-display font-bold text-white">
-            Component Details
+            Equipment Dashboard
           </h2>
           <p className="text-xs text-slate-400">
-            Select an electrical asset
+            Asset health, simulator telemetry, and AI maintenance assessment
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div className="xl:col-span-1 space-y-2 max-h-[520px] overflow-y-auto pr-1">
           {componentEntries.map(([key, component]: any) => (
             <button
               key={key}
               onClick={() => setSelectedKey(key)}
-              className={`w-full text-left p-3 rounded-xl border transition ${
+              className={`w-full text-left p-4 rounded-xl border transition ${
                 selectedKey === key
-                  ? "bg-energy/10 border-energy/30"
+                  ? "bg-energy/10 border-energy/40"
                   : "bg-white/[0.02] border-white/5 hover:bg-white/[0.05]"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-white">
+                  <div className="text-sm font-bold text-white">
                     {component.name ?? key}
                   </div>
                   <div className="text-[10px] uppercase tracking-widest text-slate-500">
@@ -674,12 +1333,28 @@ function ComponentsCard({ dashboard }: { dashboard: any }) {
                   </div>
                 </div>
 
-                <div
+                <span
                   className={`text-[10px] font-bold uppercase ${
                     component.energized ? "text-energy" : "text-warning"
                   }`}
                 >
-                  {component.energized ? "On" : "Off"}
+                  {component.energized ? "Online" : "Offline"}
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg bg-white/[0.03] p-2">
+                  <div className="text-slate-500">Voltage</div>
+                  <div className="font-semibold text-white">
+                    {component.voltage ?? 0} V
+                  </div>
+                </div>
+
+                <div className="rounded-lg bg-white/[0.03] p-2">
+                  <div className="text-slate-500">Power</div>
+                  <div className="font-semibold text-white">
+                    {Number(component.real_power ?? 0).toFixed(0)} kW
+                  </div>
                 </div>
               </div>
             </button>
@@ -687,68 +1362,425 @@ function ComponentsCard({ dashboard }: { dashboard: any }) {
         </div>
 
         {selectedComponent ? (
-          <div className="rounded-xl bg-white/[0.02] border border-white/5 p-4">
-            <div className="mb-4">
-              <div className="text-base font-bold text-white">
-                {selectedComponent.name ?? selectedKey}
+          <div className="xl:col-span-2 space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-1 rounded-xl bg-white/[0.02] border border-white/5 p-5 flex flex-col items-center justify-center">
+                <div className="relative size-36 rounded-full border-[14px] border-white/10 grid place-items-center">
+                  <div
+                    className={`absolute inset-[-14px] rounded-full border-[14px] ${healthColor} border-t-transparent rotate-45`}
+                  />
+                  <div className="relative text-center">
+                    <div className="text-4xl font-bold text-white">
+                      {health}%
+                    </div>
+                    <div className="text-[10px] uppercase tracking-widest text-slate-400">
+                      Health
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 text-sm font-bold text-white">
+                  {selectedComponent.name ?? selectedKey}
+                </div>
+
+                <div className="text-[10px] uppercase tracking-widest text-slate-500">
+                  {selectedComponent.type ?? "Component"}
+                </div>
               </div>
-              <div className="text-[10px] uppercase tracking-widest text-slate-500">
-                {selectedComponent.type ?? "Component"}
+
+              <div className="md:col-span-2 rounded-xl bg-white/[0.02] border border-white/5 p-5">
+                <h3 className="font-bold text-white mb-4">
+                  Live Electrical Measurements
+                </h3>
+
+                <DetailRow
+                  label="Status"
+                  value={selectedComponent.energized ? "Energized" : "Offline"}
+                />
+
+                <DetailRow label="Voltage" value={`${voltage} V`} />
+                <DetailRow label="Frequency" value={`${frequency} Hz`} />
+
+                {current > 0 && (
+                  <DetailRow label="Current" value={`${current.toFixed(2)} A`} />
+                )}
+
+                {realPower > 0 && (
+                  <DetailRow label="Real Power" value={`${realPower.toFixed(2)} kW`} />
+                )}
+
+                {reactivePower > 0 && (
+                  <DetailRow
+                    label="Reactive Power"
+                    value={`${reactivePower.toFixed(2)} kVAR`}
+                  />
+                )}
+
+                {selectedComponent.power_factor != null && (
+                  <DetailRow
+                    label="Power Factor"
+                    value={powerFactor.toFixed(2)}
+                  />
+                )}
               </div>
             </div>
 
-            <DetailRow
-              label="Status"
-              value={selectedComponent.energized ? "Energized" : "Offline"}
-            />
+            <div className="rounded-xl bg-white/[0.02] border border-white/5 p-5">
+              <h3 className="font-bold text-white mb-4">
+                AI Equipment Assessment
+              </h3>
 
-            <DetailRow
-              label="Voltage"
-              value={`${selectedComponent.voltage ?? 0} V`}
-            />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                  <div className="text-[10px] uppercase tracking-widest text-slate-500">
+                    Failure Risk
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-white">
+                    {failureRisk}
+                  </div>
+                </div>
 
-            {Number(selectedComponent.current ?? 0) > 0 && (
-              <DetailRow
-                label="Current"
-                value={`${Number(selectedComponent.current).toFixed(2)} A`}
-              />
-            )}
+                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                  <div className="text-[10px] uppercase tracking-widest text-slate-500">
+                    Priority
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-white">
+                    {maintenancePriority}
+                  </div>
+                </div>
 
-            {Number(selectedComponent.real_power ?? 0) > 0 && (
-              <DetailRow
-                label="Real Power"
-                value={`${Number(selectedComponent.real_power).toFixed(2)} kW`}
-              />
-            )}
+                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                  <div className="text-[10px] uppercase tracking-widest text-slate-500">
+                    Next Inspection
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-white">
+                    {nextInspection}
+                  </div>
+                </div>
+              </div>
 
-            {Number(selectedComponent.reactive_power ?? 0) > 0 && (
-              <DetailRow
-                label="Reactive Power"
-                value={`${Number(selectedComponent.reactive_power).toFixed(2)} kVAR`}
-              />
-            )}
+              <div className="rounded-xl bg-neon/10 border border-neon/20 p-4">
+                <div className="text-[10px] uppercase tracking-widest text-neon font-bold">
+                  Recommendation
+                </div>
 
-            <DetailRow
-              label="Frequency"
-              value={`${selectedComponent.frequency ?? 0} Hz`}
-            />
-
-            {selectedComponent.power_factor != null && (
-              <DetailRow
-                label="Power Factor"
-                value={Number(selectedComponent.power_factor).toFixed(2)}
-              />
-            )}
+                <div className="text-sm text-slate-300 mt-2 leading-relaxed">
+                  {recommendation}
+                </div>
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="text-sm text-slate-400">No component selected.</div>
+          <div className="xl:col-span-2 text-sm text-slate-400">
+            No component selected.
+          </div>
         )}
       </div>
     </Glass>
   );
 }
+/* ───────────────────────── Reports Page ───────────────────────── */
 
-/* ───────────────────────── Detail Row ───────────────────────── */
+function ReportsPage({
+  dashboard,
+  history,
+}: {
+  dashboard: any;
+  history: any[];
+}) {
+  const alerts = dashboard?.alerts ?? [];
+  const insights = dashboard?.insights ?? {};
+  const prediction = insights?.prediction ?? {};
+
+  const equipmentHealth = Number(
+    dashboard?.equipment_health ?? 0
+  );
+
+  const criticalAlerts = alerts.filter((alert: any) => {
+    if (typeof alert === "string") {
+      return alert.toLowerCase().includes("critical");
+    }
+
+    return (
+      String(alert?.severity ?? "").toLowerCase() === "critical"
+    );
+  }).length;
+
+  const overloadProbability = Number(
+    prediction?.overload_probability ?? 0
+  );
+
+  const maintenancePriority =
+    prediction?.maintenance_priority ?? "Low";
+
+  const summary =
+    insights?.summary ??
+    "The electrical system is operating within monitored limits. Continue reviewing live telemetry, equipment health, and predictive maintenance indicators.";
+
+  const generateCsv = () => {
+    if (!history.length) {
+      window.alert("No telemetry history is available to export.");
+      return;
+    }
+
+    const headers = [
+      "timestamp",
+      "voltage",
+      "current",
+      "frequency",
+      "active_power",
+      "reactive_power",
+      "equipment_health",
+    ];
+
+    const rows = history.map((item) =>
+      headers
+        .map((header) => {
+          const value = item?.[header] ?? "";
+          return `"${String(value).replace(/"/g, '""')}"`;
+        })
+        .join(",")
+    );
+
+    const csv = [headers.join(","), ...rows].join("\n");
+
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `iei-telemetry-report-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+  };
+
+  const printReport = () => {
+    window.print();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-white">
+            System Report Center
+          </h1>
+
+          <p className="mt-1 text-sm text-slate-400">
+            Operational summaries, predictive risk, and exportable
+            telemetry reports
+          </p>
+        </div>
+
+        <div className="text-xs text-slate-500">
+          Generated {new Date().toLocaleString()}
+        </div>
+      </div>
+
+      {/* Report KPIs */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ReportMetric
+          label="System Health"
+          value={`${equipmentHealth}%`}
+          detail={
+            equipmentHealth >= 90
+              ? "Optimal"
+              : equipmentHealth >= 70
+              ? "Monitor"
+              : "Critical"
+          }
+        />
+
+        <ReportMetric
+          label="Active Alerts"
+          value={String(alerts.length)}
+          detail={`${criticalAlerts} critical`}
+        />
+
+        <ReportMetric
+          label="Overload Risk"
+          value={`${overloadProbability}%`}
+          detail="Predictive probability"
+        />
+
+        <ReportMetric
+          label="Maintenance Priority"
+          value={maintenancePriority}
+          detail="AI recommendation"
+        />
+      </div>
+
+      {/* Executive Summary */}
+      <Glass className="p-6">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="grid size-10 place-items-center rounded-xl border border-neon/20 bg-neon/10 text-neon">
+            <Brain className="size-5" />
+          </div>
+
+          <div>
+            <h2 className="font-display text-lg font-bold text-white">
+              AI Executive Summary
+            </h2>
+
+            <p className="text-xs text-slate-400">
+              Automated operational assessment
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-neon/20 bg-neon/10 p-5">
+          <p className="text-sm leading-7 text-slate-300">
+            {summary}
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <ReportFinding
+            title="Electrical Condition"
+            description={`Voltage is ${Number(
+              dashboard?.voltage ?? 0
+            ).toFixed(2)} V, current is ${Number(
+              dashboard?.current ?? 0
+            ).toFixed(2)} A, and frequency is ${Number(
+              dashboard?.frequency ?? 0
+            ).toFixed(2)} Hz.`}
+          />
+
+          <ReportFinding
+            title="Power Demand"
+            description={`Active power is ${Number(
+              dashboard?.active_power ?? 0
+            ).toFixed(2)} kW with ${Number(
+              dashboard?.reactive_power ?? 0
+            ).toFixed(2)} kVAR reactive demand.`}
+          />
+
+          <ReportFinding
+            title="Predictive Risk"
+            description={`Estimated overload probability is ${overloadProbability}% with ${maintenancePriority.toLowerCase()} maintenance priority.`}
+          />
+
+          <ReportFinding
+            title="Telemetry Coverage"
+            description={`${history.length} recent telemetry records are available for analysis and export.`}
+          />
+        </div>
+      </Glass>
+
+      {/* Report Actions */}
+      <Glass className="p-6">
+        <div className="mb-5">
+          <h2 className="font-display text-lg font-bold text-white">
+            Report Actions
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-400">
+            Export telemetry data or print the current system report
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <button
+            onClick={generateCsv}
+            className="rounded-xl border border-energy/30 bg-energy/10 p-5 text-left transition hover:bg-energy/15"
+          >
+            <div className="text-sm font-bold text-white">
+              Download CSV
+            </div>
+
+            <div className="mt-2 text-xs leading-relaxed text-slate-400">
+              Export recent voltage, current, frequency, power, and
+              equipment-health history.
+            </div>
+          </button>
+
+          <button
+            onClick={printReport}
+            className="rounded-xl border border-neon/30 bg-neon/10 p-5 text-left transition hover:bg-neon/15"
+          >
+            <div className="text-sm font-bold text-white">
+              Print / Save PDF
+            </div>
+
+            <div className="mt-2 text-xs leading-relaxed text-slate-400">
+              Open the browser print dialog and save this report as a
+              PDF.
+            </div>
+          </button>
+
+          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
+            <div className="text-sm font-bold text-white">
+              Report Status
+            </div>
+
+            <div className="mt-2 text-xs leading-relaxed text-slate-400">
+              Live report data is synchronized with the simulator and
+              FastAPI backend.
+            </div>
+          </div>
+        </div>
+      </Glass>
+    </div>
+  );
+}
+/*_____________________________Helper Function__________________*/
+function ReportMetric({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <Glass className="p-5">
+      <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+        {label}
+      </div>
+
+      <div className="mt-2 font-display text-2xl font-bold text-white">
+        {value}
+      </div>
+
+      <div className="mt-2 text-xs text-energy">
+        {detail}
+      </div>
+    </Glass>
+  );
+}
+
+function ReportFinding({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
+      <div className="text-sm font-bold text-white">
+        {title}
+      </div>
+
+      <div className="mt-2 text-xs leading-relaxed text-slate-400">
+        {description}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Detail Row ─────────────────────────*/
 
 function DetailRow({
   label,
