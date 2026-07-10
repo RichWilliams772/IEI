@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.app.ai.analyzer import analyze_system
+from app.ai.analyzer import analyze_system
 from datetime import datetime
 import requests
 import traceback
