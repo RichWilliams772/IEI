@@ -39,7 +39,7 @@ def generate_telemetry():
 
         response = requests.get(
             SIMULATOR_URL,
-            timeout=10,
+            timeout=60,
         )
         response.raise_for_status()
 
