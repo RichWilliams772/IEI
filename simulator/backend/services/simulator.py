@@ -1,5 +1,6 @@
 import math
 import time
+import random
 from typing import Any, Dict, List, Optional
 
 from ..models import (
@@ -134,9 +135,20 @@ class Simulator:
         return meter.frequency_default - meter.frequency_db
 
     def _consumer_load_power(self, consumer_load: ConsumerLoad) -> float:
+        # Keep unexpected overload behavior
         if consumer_load.is_unexpected_draw_active:
-            return consumer_load.power_rating * (consumer_load.unexpected_draw_multiplier or 1.0)
-        return consumer_load.power_rating
+            return consumer_load.power_rating * (
+                consumer_load.unexpected_draw_multiplier or 1.0
+            )
+
+        # Normal operating variation (±10%)
+        variation = random.uniform(-0.10, 0.10)
+
+        return round(
+            consumer_load.power_rating * (1 + variation),
+            2,
+        )
+
 
     def _set_load_state(self, component: Component, real_power_kw: float, power_factor: float, voltage: float):
         current = self._calculate_current(real_power_kw, voltage, power_factor)

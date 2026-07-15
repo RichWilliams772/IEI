@@ -1,15 +1,80 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Activity, AlertTriangle, Brain, Cpu, Gauge, Sparkles, Thermometer,
-  Waves, Zap, ShieldCheck, TrendingUp, TrendingDown, CircleDot,
-  Factory, Wind, Sun, Moon, Battery, ArrowRight,
+  Activity,
+  AlertTriangle,
+  Brain,
+  Cpu,
+  Gauge,
+  Sparkles,
+  Thermometer,
+  Waves,
+  Zap,
+  ShieldCheck,
+  TrendingUp,
+  TrendingDown,
+  CircleDot,
+  Factory,
+  Wind,
+  Sun,
+  Moon,
+  Battery,
+  ArrowRight,
 } from "lucide-react";
 import {
-  AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  RadialBarChart, RadialBar, PolarAngleAxis,
+  AreaChart,
+  Area,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  RadialBarChart,
+  RadialBar,
+  PolarAngleAxis,
 } from "recharts";
 
+function useAnimatedNumber(targetValue: number, duration = 900, decimals = 2) {
+  const [displayValue, setDisplayValue] = useState(targetValue);
+  const currentValueRef = useRef(targetValue);
+
+  useEffect(() => {
+    const safeTarget = Number.isFinite(targetValue) ? targetValue : 0;
+    const startValue = currentValueRef.current;
+    const difference = safeTarget - startValue;
+    const startTime = performance.now();
+
+    let animationFrame = 0;
+
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+
+      const easedProgress = 1 - Math.pow(1 - progress, 3);
+      const nextValue = startValue + difference * easedProgress;
+      const roundedValue = Number(nextValue.toFixed(decimals));
+
+      currentValueRef.current = roundedValue;
+      setDisplayValue(roundedValue);
+
+      if (progress < 1) {
+        animationFrame = requestAnimationFrame(animate);
+      } else {
+        currentValueRef.current = safeTarget;
+        setDisplayValue(safeTarget);
+      }
+    };
+
+    animationFrame = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationFrame);
+    };
+  }, [targetValue, duration, decimals]);
+
+  return displayValue;
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -68,11 +133,11 @@ function Dashboard() {
           t: last.t,
           power: Math.max(
             150,
-            Math.min(420, last.power + (Math.random() - 0.5) * 30)
+            Math.min(420, last.power + (Math.random() - 0.5) * 30),
           ),
           load: Math.max(
             120,
-            Math.min(360, last.load + (Math.random() - 0.5) * 25)
+            Math.min(360, last.load + (Math.random() - 0.5) * 25),
           ),
           forecast: last.forecast + (Math.random() - 0.5) * 10,
         });
@@ -89,12 +154,10 @@ function Dashboard() {
     const fetchBackendData = async () => {
       try {
         const dashboardResponse = await fetch(
-          "https://iei-backend-euw5.onrender.com/dashboard"
+          "http://127.0.0.1:8002/dashboard",
         );
 
-        const historyResponse = await fetch(
-          "https://iei-backend-euw5.onrender.com/history"
-        );
+        const historyResponse = await fetch("http://127.0.0.1:8002/history");
 
         const dashboardData = await dashboardResponse.json();
         const historyData = await historyResponse.json();
@@ -113,20 +176,19 @@ function Dashboard() {
     return () => clearInterval(interval);
   }, []);
 
-
-    // Show login screen until authenticated
+  // Show login screen until authenticated
   if (!isLoggedIn) {
     return <LoginScreen onLogin={() => setIsLoggedIn(true)} />;
   }
 
   return (
     <div
-  className={`min-h-screen font-sans transition-colors duration-300 ${
-    theme === "dark"
-      ? "bg-obsidian text-slate-200"
-      : "bg-slate-100 text-slate-900"
-  }`}
->
+      className={`min-h-screen font-sans transition-colors duration-300 ${
+        theme === "dark"
+          ? "bg-obsidian text-slate-200"
+          : "bg-slate-100 text-slate-900"
+      }`}
+    >
       <div className="fixed inset-0 pointer-events-none -z-10">
         <div className="absolute -top-40 -left-40 size-[520px] rounded-full bg-neon/15 blur-3xl" />
         <div className="absolute top-40 -right-40 size-[520px] rounded-full bg-energy/10 blur-3xl" />
@@ -148,14 +210,12 @@ function Dashboard() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {activePage === "Overview" && (
           <>
-            <KPIs dashboard={dashboard} />
+            <KPIs dashboard={dashboard} onNavigate={() => setActivePage("Telemetry")}/>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <TelemetryCard
-                data={history.length > 0 ? history : series}
-              />
-              <AlertsCard dashboard={dashboard} />
-              <ComponentsCard dashboard={dashboard} />
+              <TelemetryCard data={history.length > 0 ? history : series} onNavigate={() => setActivePage("Telemetry")} />
+              <AlertsCard dashboard={dashboard} onNavigate={() => setActivePage("Alerts")} /> 
+              <ComponentsCard dashboard={dashboard} onNavigate={() => setActivePage("Equipment")}/>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -166,46 +226,29 @@ function Dashboard() {
             </div>
           </>
         )}
-                {activePage === "Telemetry" && (
+        {activePage === "Telemetry" && (
           <TelemetryPage
             dashboard={dashboard}
             data={history.length > 0 ? history : series}
+            
           />
         )}
 
-        {activePage === "Equipment" && (
-          <ComponentsCard dashboard={dashboard} />
-        )}
+        {activePage === "Equipment" && <ComponentsCard dashboard={dashboard} />}
 
-        {activePage === "Alerts" && (
-          <AlertsPage dashboard={dashboard} />
-        )}
+        {activePage === "Alerts" && <AlertsPage dashboard={dashboard} />}
 
         {activePage === "Reports" && (
-          <ReportsPage
-            dashboard={dashboard}
-            history={history}
-          />
+          <ReportsPage dashboard={dashboard} history={history} />
         )}
       </main>
     </div>
   );
 }
 
-        
-
-
-
-
-
-  
 /* ───────────────────────── Login Screen ───────────────────────── */
 
-function LoginScreen({
-  onLogin,
-}: {
-  onLogin: () => void;
-}) {
+function LoginScreen({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -224,15 +267,12 @@ function LoginScreen({
   return (
     <div className="min-h-screen bg-obsidian text-slate-200 flex items-center justify-center">
       <Glass className="w-full max-w-md p-8">
-
         <div className="flex flex-col items-center mb-8">
           <div className="size-14 rounded-2xl bg-gradient-to-br from-neon to-energy grid place-items-center mb-4">
             <Zap className="size-7 text-obsidian" strokeWidth={3} />
           </div>
 
-          <h1 className="font-display text-3xl font-bold text-white">
-            IEI
-          </h1>
+          <h1 className="font-display text-3xl font-bold text-white">IEI</h1>
 
           <p className="text-sm text-slate-400 mt-2">
             Intelligent Energy Infrastructure
@@ -240,7 +280,6 @@ function LoginScreen({
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
-
           <input
             type="text"
             placeholder="Username"
@@ -257,11 +296,7 @@ function LoginScreen({
             className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-white outline-none"
           />
 
-          {error && (
-            <div className="text-warning text-sm">
-              {error}
-            </div>
-          )}
+          {error && <div className="text-warning text-sm">{error}</div>}
 
           <button
             type="submit"
@@ -269,7 +304,6 @@ function LoginScreen({
           >
             Sign In
           </button>
-
         </form>
 
         <div className="mt-6 text-center text-xs text-slate-500">
@@ -279,7 +313,6 @@ function LoginScreen({
           <br />
           Password: <b>iei2026</b>
         </div>
-
       </Glass>
     </div>
   );
@@ -305,7 +338,6 @@ function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 backdrop-blur-xl bg-obsidian/60">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-
         {/* Logo */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative size-9 rounded-xl bg-gradient-to-br from-neon to-energy grid place-items-center shadow-[0_0_24px_rgba(59,130,246,0.45)]">
@@ -325,39 +357,40 @@ function Header({
 
         {/* Navigation */}
         <nav className="hidden md:flex items-center gap-1 text-sm">
-  {["Overview", "Telemetry", "Equipment", "Alerts", "Reports"].map((page) => (
-    <button
-      key={page}
-      onClick={() => setActivePage(page)}
-      className={`px-3 py-1.5 rounded-lg transition-colors ${
-        activePage === page
-          ? "bg-white/5 text-white"
-          : "text-slate-400 hover:text-white"
-      }`}
-    >
-      {page}
-    </button>
-  ))}
-</nav>
-        
+          {["Overview", "Telemetry", "Equipment", "Alerts", "Reports"].map(
+            (page) => (
+              <button
+                key={page}
+                onClick={() => setActivePage(page)}
+                className={`px-3 py-1.5 rounded-lg transition-colors ${
+                  activePage === page
+                    ? "bg-white/5 text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {page}
+              </button>
+            ),
+          )}
+        </nav>
 
         {/* Right Side */}
         <div className="flex items-center gap-3">
           <StatusBadge />
           <button
-  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-  className="hidden sm:inline-flex items-center justify-center size-9 rounded-lg
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="hidden sm:inline-flex items-center justify-center size-9 rounded-lg
              bg-white/5 border border-white/10
              text-slate-300 hover:text-white
              hover:bg-white/10 transition"
-  aria-label="Toggle theme"
->
-  {theme === "dark" ? (
-    <Sun className="size-4" />
-  ) : (
-    <Moon className="size-4" />
-  )}
-</button>
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? (
+              <Sun className="size-4" />
+            ) : (
+              <Moon className="size-4" />
+            )}
+          </button>
 
           <button
             onClick={onLogout}
@@ -374,7 +407,7 @@ function Header({
 
           <div className="hidden sm:flex flex-col items-end text-right">
             <div className="text-[10px] uppercase tracking-widest text-slate-500">
-              System Time
+              Last Updated
             </div>
 
             <div className="text-xs font-mono text-slate-300">
@@ -402,17 +435,25 @@ function StatusBadge() {
   );
 }
 /* ───────────────────────── Glass shell ───────────────────────── */
-
-function Glass({ className = "", children }: { className?: string; children: React.ReactNode }) {
+function Glass({
+  className = "",
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`relative rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)] ${className}`}>
+    <div
+      {...props}
+      className={`relative rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)] ${className}`}
+    >
       <div className="absolute inset-x-6 -top-px h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+
       {children}
     </div>
   );
 }
+
 /* ───────────────────────── KPIs ───────────────────────── */
-function KPIs({ dashboard }: { dashboard: any }) {
+function KPIs({ dashboard, onNavigate, }: { dashboard: any; onNavigate?: () => void; }) {
   const percent = (value: number, max: number) =>
     Math.min(Math.max((value / max) * 100, 0), 100);
 
@@ -421,48 +462,118 @@ function KPIs({ dashboard }: { dashboard: any }) {
   const frequency = Number(dashboard?.frequency ?? 0);
   const activePower = Number(dashboard?.active_power ?? 0);
 
-  const kpis = [
+  const kpis: {
+    label: string;
+    value: number;
+    unit: string;
+    delta: string;
+    trend: "flat" | "up" | "down";
+    icon: React.ElementType;
+    color: "warning" | "neon" | "energy";
+    bar: number;
+  }[] = [
     {
       label: "Voltage",
-      value: voltage || "--",
+      value: voltage,
       unit: "V",
-      delta: voltage >= 470 && voltage <= 490 ? "Nominal" : "Check",
-      trend: voltage >= 470 && voltage <= 490 ? "flat" : "up",
+      delta:
+        voltage >= 470 && voltage <= 490
+          ? "Nominal"
+          : "Check",
+      trend:
+        voltage >= 470 && voltage <= 490
+          ? "flat"
+          : "up",
       icon: Zap,
-      color: "warning" as const,
+      color: "warning",
       bar: percent(voltage, 600),
     },
     {
       label: "Current",
-      value: current || "--",
+      value: current,
       unit: "A",
       delta: current < 750 ? "Normal" : "High",
       trend: current < 750 ? "flat" : "up",
       icon: Gauge,
-      color: "neon" as const,
+      color: "neon",
       bar: percent(current, 1000),
     },
     {
       label: "Frequency",
-      value: frequency || "--",
+      value: frequency,
       unit: "Hz",
-      delta: frequency >= 59.8 && frequency <= 60.2 ? "Stable" : "Drift",
-      trend: frequency >= 59.8 && frequency <= 60.2 ? "flat" : "down",
+      delta:
+        frequency >= 59.8 && frequency <= 60.2
+          ? "Stable"
+          : "Drift",
+      trend:
+        frequency >= 59.8 && frequency <= 60.2
+          ? "flat"
+          : "down",
       icon: Waves,
-      color: "energy" as const,
+      color: "energy",
       bar: percent(frequency, 70),
     },
     {
       label: "Active Power",
-      value: activePower || "--",
+      value: activePower,
       unit: "kW",
-      delta: activePower < 350 ? "Normal" : "High Load",
-      trend: activePower < 350 ? "flat" : "up",
+      delta:
+        activePower < 350
+          ? "Normal"
+          : "High Load",
+      trend:
+        activePower < 350
+          ? "flat"
+          : "up",
       icon: Zap,
-      color: "energy" as const,
+      color: "energy",
       bar: percent(activePower, 500),
     },
   ];
+
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {kpis.map((kpi) => (
+        <KPICard
+          key={kpi.label}
+          label={kpi.label}
+          value={kpi.value}
+          unit={kpi.unit}
+          delta={kpi.delta}
+          trend={kpi.trend}
+          icon={kpi.icon}
+          color={kpi.color}
+          bar={kpi.bar}
+          onNavigate={onNavigate}
+        />
+      ))}
+    </div>
+  );
+}
+/*_______________________________KPI Cards__________________*/
+function KPICard({
+  label,
+  value,
+  unit,
+  delta,
+  trend,
+  icon: Icon,
+  color,
+  bar,
+  onNavigate,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  delta: string;
+  trend: "up" | "down" | "flat";
+  icon: React.ElementType;
+  color: "warning" | "neon" | "energy";
+  bar: number;
+  onNavigate?: () => void;
+}) {
+  const animatedValue = useAnimatedNumber(value, 900, 2);
 
   const colorStyles = {
     warning: {
@@ -486,61 +597,56 @@ function KPIs({ dashboard }: { dashboard: any }) {
   };
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      {kpis.map((k) => (
-        <Glass key={k.label} className="p-5">
-          <div className="flex items-start justify-between mb-4">
-            <div
-              className={`size-10 rounded-xl grid place-items-center border
-              ${colorStyles[k.color].bg}
-              ${colorStyles[k.color].text}
-              ${colorStyles[k.color].border}`}
-            >
-              <k.icon className="size-5" />
-            </div>
+    <Glass className="p-5">
+      <div className="mb-4 flex items-start justify-between">
+        <div
+          className={`grid size-10 place-items-center rounded-xl border
+            ${colorStyles[color].bg}
+            ${colorStyles[color].text}
+            ${colorStyles[color].border}`}
+        >
+          <Icon className="size-5" />
+        </div>
 
-            <div
-              className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${
-                k.trend === "up"
-                  ? "text-energy"
-                  : k.trend === "down"
-                  ? "text-warning"
-                  : "text-slate-400"
-              }`}
-            >
-              {k.trend === "up" && <TrendingUp className="size-3" />}
-              {k.trend === "down" && <TrendingDown className="size-3" />}
-              {k.trend === "flat" && <CircleDot className="size-3" />}
-              {k.delta}
-            </div>
-          </div>
+        <div
+          className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${
+            trend === "up"
+              ? "text-energy"
+              : trend === "down"
+                ? "text-warning"
+                : "text-slate-400"
+          }`}
+        >
+          {trend === "up" && <TrendingUp className="size-3" />}
+          {trend === "down" && <TrendingDown className="size-3" />}
+          {trend === "flat" && <CircleDot className="size-3" />}
+          {delta}
+        </div>
+      </div>
 
-          <div className="text-[10px] uppercase tracking-[0.18em] text-slate-400 font-bold">
-            {k.label}
-          </div>
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+        {label}
+      </div>
 
-          <div className="mt-1 flex items-baseline gap-1.5">
-            <div className="font-display text-3xl font-bold text-white tabular-nums">
-              {k.value}
-            </div>
+      <div className="mt-1 flex items-baseline gap-1.5">
+        <div className="font-display text-3xl font-bold tabular-nums text-white">
+          {animatedValue.toFixed(2)}
+        </div>
 
-            <div className="text-sm text-slate-500">{k.unit}</div>
-          </div>
+        <div className="text-sm text-slate-500">{unit}</div>
+      </div>
 
-          <div className="mt-4 h-1 rounded-full bg-white/5 overflow-hidden">
-            <div
-              className={`h-full ${colorStyles[k.color].bar}`}
-              style={{ width: `${k.bar}%` }}
-            />
-          </div>
-        </Glass>
-      ))}
-    </div>
+      <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/5">
+        <div
+          className={`h-full transition-all duration-1000 ease-out ${colorStyles[color].bar}`}
+          style={{ width: `${bar}%` }}
+        />
+      </div>
+    </Glass>
   );
 }
-
 /* ───────────────────────── Telemetry ───────────────────────── */
-function TelemetryCard({ data }: { data: any[] }) {
+function TelemetryCard({ data, onNavigate, }: { data: any[]; onNavigate?: () => void; }) {
   const chartData = data.map((item) => ({
     t: item.timestamp
       ? new Date(item.timestamp).toLocaleTimeString([], {
@@ -574,87 +680,83 @@ function TelemetryCard({ data }: { data: any[] }) {
 
   return (
     <Glass className="p-5">
-  <div className="mb-4">
-    <h3 className="text-lg font-semibold text-white">
-      Real-Time Telemetry
-    </h3>
+      <div className="mb-4">
+        <h3 className="text-lg font-semibold text-white">
+          Real-Time Telemetry
+        </h3>
 
-    <p className="text-sm text-slate-400">
-      Active, reactive, and AI forecasted power trends
-    </p>
-  </div>
+        <p className="text-sm text-slate-400">
+          Active, reactive, and AI forecasted power trends
+        </p>
+      </div>
 
-  <ResponsiveContainer width="100%" height={260}>
-    <AreaChart data={combinedData}>
-      <CartesianGrid
-        stroke="#334155"
-        strokeDasharray="3 3"
-        opacity={0.25}
-      />
+      <ResponsiveContainer width="100%" height={260}>
+        <AreaChart data={combinedData}>
+          <CartesianGrid
+            stroke="#334155"
+            strokeDasharray="3 3"
+            opacity={0.25}
+          />
 
-      <XAxis
-        dataKey="t"
-        axisLine={false}
-        tickLine={false}
-      />
+          <XAxis dataKey="t" axisLine={false} tickLine={false} />
 
-      <YAxis
-        axisLine={false}
-        tickLine={false}
-      />
+          <YAxis axisLine={false} tickLine={false} />
 
-      <Tooltip
-        contentStyle={{
-          background: "#111827",
-          border: "1px solid #334155",
-          borderRadius: "10px",
-        }}
-      />
+          <Tooltip
+            contentStyle={{
+              background: "#111827",
+              border: "1px solid #334155",
+              borderRadius: "10px",
+            }}
+          />
 
-      <Area
-        type="natural"
-        dataKey="active_power"
-        name="Active Power"
-        stroke="#22c55e"
-        fill="#22c55e"
-        fillOpacity={0.18}
-        connectNulls={false}
-      />
+          <Area
+            type="natural"
+            dataKey="active_power"
+            name="Active Power"
+            stroke="#22c55e"
+            fill="#22c55e"
+            fillOpacity={0.18}
+            connectNulls={false}
+            isAnimationActive
+            animationDuration={1200}
+            animationEasing="ease-out"
+          />
 
-      <Area
-        type="natural"
-        dataKey="reactive_power"
-        name="Reactive Power"
-        stroke="#3b82f6"
-        fill="#3b82f6"
-        fillOpacity={0.10}
-        connectNulls={false}
-      />
+          <Area
+            type="natural"
+            dataKey="reactive_power"
+            name="Reactive Power"
+            stroke="#3b82f6"
+            fill="#3b82f6"
+            fillOpacity={0.1}
+            connectNulls={false}
+            isAnimationActive
+            animationDuration={1200}
+            animationEasing="ease-out"
+          />
 
-      <Line
-        type="natural"
-        dataKey="forecast_power"
-        name="AI Forecast"
-        stroke="#f59e0b"
-        strokeWidth={3}
-        strokeDasharray="8 4"
-        dot={false}
-        connectNulls={false}
-      />
-    </AreaChart>
-  </ResponsiveContainer>
-</Glass>
+          <Line
+            type="natural"
+            dataKey="forecast_power"
+            name="AI Forecast"
+            stroke="#f59e0b"
+            strokeWidth={3}
+            strokeDasharray="8 4"
+            dot={false}
+            connectNulls={false}
+            isAnimationActive
+            animationDuration={1200}
+            animationEasing="ease-out"       
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </Glass>
   );
 }
 /* ───────────────────────── Telemetry Page ───────────────────────── */
 
-function TelemetryPage({
-  dashboard,
-  data,
-}: {
-  dashboard: any;
-  data: any[];
-}) {
+function TelemetryPage({ dashboard, data }: { dashboard: any; data: any[] }) {
   const [timeRange, setTimeRange] = useState("Last Hour");
 
   const voltage = Number(dashboard?.voltage ?? 0);
@@ -666,10 +768,7 @@ function TelemetryPage({
   const powerFactor =
     activePower > 0
       ? activePower /
-        Math.sqrt(
-          activePower * activePower +
-            reactivePower * reactivePower
-        )
+        Math.sqrt(activePower * activePower + reactivePower * reactivePower)
       : 0;
 
   const chartData = data.map((item) => ({
@@ -679,14 +778,8 @@ function TelemetryPage({
           minute: "2-digit",
         })
       : item.t,
-
-    activePower: Number(
-      item.active_power ?? item.power ?? 0
-    ),
-
-    reactivePower: Number(
-      item.reactive_power ?? item.load ?? 0
-    ),
+    activePower: Number(item.active_power ?? item.power ?? 0),
+    reactivePower: Number(item.reactive_power ?? item.load ?? 0),
   }));
 
   const lastPoint = chartData[chartData.length - 1];
@@ -696,35 +789,26 @@ function TelemetryPage({
         time: `+${index + 1}`,
         activePower: null,
         reactivePower: null,
-        forecastPower:
-          lastPoint.activePower + (index + 1) * 5,
+        forecastPower: lastPoint.activePower + (index + 1) * 5,
       }))
     : [];
 
   const combinedData = [
     ...chartData.map((item, index) => ({
       ...item,
-      forecastPower:
-        index === chartData.length - 1
-          ? item.activePower
-          : null,
+      forecastPower: index === chartData.length - 1 ? item.activePower : null,
     })),
     ...forecastData,
   ];
 
-  const loadPercentage = Math.min(
-    100,
-    Math.round((current / 800) * 100)
-  );
+  const loadPercentage = Math.min(100, Math.round((current / 800) * 100));
 
   const reactivePercentage = Math.min(
     100,
-    Math.round((reactivePower / 250) * 100)
+    Math.round((reactivePower / 250) * 100),
   );
 
-  const equipmentHealth = Number(
-    dashboard?.equipment_health ?? 0
-  );
+  const equipmentHealth = Number(dashboard?.equipment_health ?? 0);
 
   return (
     <div className="space-y-6">
@@ -736,16 +820,14 @@ function TelemetryPage({
           </h1>
 
           <p className="mt-1 text-sm text-slate-400">
-            Live electrical measurements, historical trends,
-            and predictive forecasting
+            Live electrical measurements, historical trends, and predictive
+            forecasting
           </p>
         </div>
 
         <select
           value={timeRange}
-          onChange={(event) =>
-            setTimeRange(event.target.value)
-          }
+          onChange={(event) => setTimeRange(event.target.value)}
           className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-sm text-white outline-none"
         >
           <option>Last 15 Minutes</option>
@@ -759,40 +841,30 @@ function TelemetryPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <TelemetryMetric
           label="Voltage"
-          value={voltage.toFixed(2)}
+          value={voltage}
           unit="V"
           status="Stable"
         />
 
         <TelemetryMetric
           label="Current"
-          value={current.toFixed(2)}
+          value={current}
           unit="A"
-          status={
-            current > 750 ? "Elevated" : "Normal"
-          }
+          status={current > 750 ? "Elevated" : "Normal"}
         />
 
         <TelemetryMetric
           label="Frequency"
-          value={frequency.toFixed(2)}
+          value={frequency}
           unit="Hz"
-          status={
-            frequency >= 59.8 && frequency <= 60.2
-              ? "Stable"
-              : "Warning"
-          }
+          status={frequency >= 59.8 && frequency <= 60.2 ? "Stable" : "Warning"}
         />
 
         <TelemetryMetric
           label="Power Factor"
-          value={powerFactor.toFixed(2)}
+          value={powerFactor}
           unit=""
-          status={
-            powerFactor >= 0.9
-              ? "Efficient"
-              : "Needs Review"
-          }
+          status={powerFactor >= 0.9 ? "Efficient" : "Needs Review"}
         />
       </div>
 
@@ -823,10 +895,7 @@ function TelemetryPage({
               minTickGap={30}
             />
 
-            <YAxis
-              axisLine={false}
-              tickLine={false}
-            />
+            <YAxis axisLine={false} tickLine={false} />
 
             <Tooltip
               contentStyle={{
@@ -891,8 +960,8 @@ function TelemetryPage({
             equipmentHealth >= 90
               ? "Optimal"
               : equipmentHealth >= 70
-              ? "Monitor"
-              : "Critical"
+                ? "Monitor"
+                : "Critical"
           }
         />
       </div>
@@ -953,7 +1022,7 @@ function TelemetryPage({
     </div>
   );
 }
-/*__________________________Helper Function________________*/
+
 function TelemetryMetric({
   label,
   value,
@@ -961,10 +1030,12 @@ function TelemetryMetric({
   status,
 }: {
   label: string;
-  value: string;
+  value: number;
   unit: string;
   status: string;
 }) {
+  const animatedValue = useAnimatedNumber(value, 900, 2);
+
   return (
     <Glass className="p-4">
       <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
@@ -972,20 +1043,14 @@ function TelemetryMetric({
       </div>
 
       <div className="mt-2 flex items-end gap-2">
-        <div className="font-display text-2xl font-bold text-white">
-          {value}
+        <div className="font-display text-2xl font-bold tabular-nums text-white">
+          {animatedValue.toFixed(2)}
         </div>
 
-        {unit && (
-          <div className="pb-1 text-xs text-slate-400">
-            {unit}
-          </div>
-        )}
+        {unit && <div className="pb-1 text-xs text-slate-400">{unit}</div>}
       </div>
 
-      <div className="mt-3 text-xs font-semibold text-energy">
-        {status}
-      </div>
+      <div className="mt-3 text-xs font-semibold text-energy">{status}</div>
     </Glass>
   );
 }
@@ -999,17 +1064,12 @@ function TelemetryGauge({
   value: number;
   detail: string;
 }) {
-  const normalizedValue = Math.max(
-    0,
-    Math.min(100, value)
-  );
+  const normalizedValue = Math.max(0, Math.min(100, value));
 
   return (
     <Glass className="p-5">
       <div className="flex items-center justify-between">
-        <div className="text-sm font-bold text-white">
-          {label}
-        </div>
+        <div className="text-sm font-bold text-white">{label}</div>
 
         <div className="font-display text-lg font-bold text-white">
           {normalizedValue}%
@@ -1018,14 +1078,12 @@ function TelemetryGauge({
 
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/5">
         <div
-          className="h-full bg-energy transition-all duration-500"
+          className="h-full bg-energy transition-all duration-1000 ease-out"
           style={{ width: `${normalizedValue}%` }}
         />
       </div>
 
-      <div className="mt-3 text-xs text-slate-400">
-        {detail}
-      </div>
+      <div className="mt-3 text-xs text-slate-400">{detail}</div>
     </Glass>
   );
 }
@@ -1039,9 +1097,7 @@ function TelemetryInsight({
 }) {
   return (
     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
-      <div className="text-sm font-bold text-white">
-        {title}
-      </div>
+      <div className="text-sm font-bold text-white">{title}</div>
 
       <div className="mt-2 text-xs leading-relaxed text-slate-400">
         {description}
@@ -1049,197 +1105,217 @@ function TelemetryInsight({
     </div>
   );
 }
+
 /* ───────────────────────── Alerts Page ───────────────────────── */
 function AlertsPage({
   dashboard,
 }: {
   dashboard: any;
 }) {
-  const alerts =
-  dashboard?.alerts?.length > 0
+  const alerts = Array.isArray(dashboard?.alerts)
     ? dashboard.alerts
-    : [
-        {
-          title: "Transformer T1 Overheating",
-          severity: "Critical",
-          component: "Transformer T1",
-          time: "2 minutes ago",
-          ai_reason:
-            "Transformer temperature has exceeded the recommended operating threshold.",
-          recommendation:
-            "Reduce transformer loading and schedule immediate inspection.",
-        },
-        {
-          title: "Power Factor Degradation",
-          severity: "Warning",
-          component: "Main Bus",
-          time: "8 minutes ago",
-          ai_reason:
-            "Power factor has remained below 0.90 for several minutes.",
-          recommendation:
-            "Investigate connected loads and capacitor bank operation.",
-        },
-        {
-          title: "Voltage Fluctuation",
-          severity: "Info",
-          component: "Utility Source",
-          time: "15 minutes ago",
-          ai_reason:
-            "Minor voltage oscillations detected but still within acceptable limits.",
-          recommendation:
-            "Continue monitoring. No immediate action required.",
-        },
-      ];
+    : [];
 
-  const [selectedAlert, setSelectedAlert] = useState(
-    alerts.length ? alerts[0] : null
-  );
+  const [selectedAlert, setSelectedAlert] = useState<any>(null);
 
   useEffect(() => {
-    if (alerts.length && !selectedAlert) {
-      setSelectedAlert(alerts[0]);
+    if (alerts.length === 0) {
+      setSelectedAlert(null);
+      return;
     }
+
+    setSelectedAlert((current: any) => {
+      if (!current) {
+        return alerts[0];
+      }
+
+      const stillExists = alerts.some(
+        (alert: any) =>
+          alert?.title === current?.title
+      );
+
+      return stillExists ? current : alerts[0];
+    });
   }, [alerts]);
 
   return (
     <div className="space-y-6">
-
       <div>
         <h1 className="text-2xl font-bold text-white">
           Alert Management Center
         </h1>
 
-        <p className="text-sm text-slate-400 mt-1">
+        <p className="mt-1 text-sm text-slate-400">
           Live alarms, AI diagnosis and operator recommendations.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-
-        <Glass className="p-5">
-
-          <h2 className="font-bold text-white mb-4">
-            Active Alerts
-          </h2>
-
-          <div className="space-y-3">
-
-            {alerts.length === 0 && (
-              <div className="text-slate-400 text-sm">
-                No active alerts.
-              </div>
-            )}
-
-            {alerts.map((alert: any, index: number) => (
-
-              <button
-                key={index}
-                onClick={() => setSelectedAlert(alert)}
-                className="w-full text-left rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] p-4 transition"
-              >
-
-                <div className="flex justify-between">
-
-                  <div className="font-semibold text-white">
-                    {alert.title}
-                  </div>
-
-                  <div className="text-xs text-warning">
-                    {alert.severity}
-                  </div>
-
-                </div>
-
-                <div className="text-xs text-slate-400 mt-2">
-                  {alert.time}
-                </div>
-
-              </button>
-
-            ))}
-
-          </div>
-
-        </Glass>
-
-        <Glass className="p-5 xl:col-span-2">
-
-          {selectedAlert ? (
-
-            <>
-
-              <h2 className="text-xl font-bold text-white">
-                {selectedAlert.title}
-              </h2>
-
-              <div className="grid grid-cols-2 gap-5 mt-6">
-
-                <DetailRow
-                  label="Severity"
-                  value={selectedAlert.severity}
-                />
-
-                <DetailRow
-                  label="Status"
-                  value="Active"
-                />
-
-                <DetailRow
-                  label="Detected"
-                  value={selectedAlert.time}
-                />
-
-                <DetailRow
-                  label="Equipment"
-                  value={selectedAlert.component}
-                />
-
-              </div>
-
-              <div className="mt-8 rounded-xl bg-neon/10 border border-neon/20 p-5">
-
-                <div className="text-xs uppercase tracking-widest text-neon font-bold">
-                  AI Root Cause
-                </div>
-
-                <div className="mt-2 text-slate-300">
-                  {selectedAlert.ai_reason}
-                </div>
-
-              </div>
-
-              <div className="mt-5 rounded-xl bg-warning/10 border border-warning/20 p-5">
-
-                <div className="text-xs uppercase tracking-widest text-warning font-bold">
-                  Recommended Action
-                </div>
-
-                <div className="mt-2 text-slate-300">
-                  {selectedAlert.recommendation}
-                </div>
-
-              </div>
-
-            </>
-
-          ) : (
-
-            <div className="text-slate-400">
-              Select an alert.
+      {alerts.length === 0 ? (
+        <Glass className="p-8">
+          <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
+            <div className="grid size-14 place-items-center rounded-full border border-energy/20 bg-energy/10 text-energy">
+              <ShieldCheck className="size-7" />
             </div>
 
-          )}
+            <h2 className="mt-5 text-xl font-bold text-white">
+              No Active Alerts
+            </h2>
 
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
+              The system is operating normally. No alarms currently
+              require operator attention.
+            </p>
+
+            <div className="mt-5 rounded-full border border-energy/20 bg-energy/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-energy">
+              All Systems Nominal
+            </div>
+          </div>
         </Glass>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <Glass className="p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-bold text-white">
+                Active Alerts
+              </h2>
 
-      </div>
+              <span className="rounded-full border border-warning/20 bg-warning/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-warning">
+                {alerts.length} Active
+              </span>
+            </div>
 
+            <div className="space-y-3">
+              {alerts.map((alert: any, index: number) => {
+                const title =
+                  typeof alert === "string"
+                    ? alert
+                    : alert?.title ?? "System Alert";
+
+                const severity =
+                  typeof alert === "string"
+                    ? "Warning"
+                    : alert?.severity ?? "Warning";
+
+                const time =
+                  typeof alert === "string"
+                    ? "Live"
+                    : alert?.time ?? "Live";
+
+                const isSelected =
+                  selectedAlert === alert;
+
+                return (
+                  <button
+                    key={`${title}-${index}`}
+                    onClick={() => setSelectedAlert(alert)}
+                    className={`w-full rounded-xl border p-4 text-left transition ${
+                      isSelected
+                        ? "border-warning/40 bg-warning/10"
+                        : "border-white/5 bg-white/[0.02] hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="font-semibold text-white">
+                        {title}
+                      </div>
+
+                      <div className="text-xs font-semibold text-warning">
+                        {severity}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 text-xs text-slate-400">
+                      {time}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Glass>
+
+          <Glass className="p-5 xl:col-span-2">
+            {selectedAlert && (
+              <>
+                <h2 className="text-xl font-bold text-white">
+                  {typeof selectedAlert === "string"
+                    ? selectedAlert
+                    : selectedAlert?.title ?? "System Alert"}
+                </h2>
+
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <DetailRow
+                    label="Severity"
+                    value={
+                      typeof selectedAlert === "string"
+                        ? "Warning"
+                        : selectedAlert?.severity ?? "Warning"
+                    }
+                  />
+
+                  <DetailRow
+                    label="Status"
+                    value={
+                      typeof selectedAlert === "string"
+                        ? "Active"
+                        : selectedAlert?.status ?? "Active"
+                    }
+                  />
+
+                  <DetailRow
+                    label="Detected"
+                    value={
+                      typeof selectedAlert === "string"
+                        ? "Live"
+                        : selectedAlert?.time ?? "Live"
+                    }
+                  />
+
+                  <DetailRow
+                    label="Equipment"
+                    value={
+                      typeof selectedAlert === "string"
+                        ? "System"
+                        : selectedAlert?.component ?? "System"
+                    }
+                  />
+                </div>
+
+                <div className="mt-8 rounded-xl border border-neon/20 bg-neon/10 p-5">
+                  <div className="text-xs font-bold uppercase tracking-widest text-neon">
+                    AI Root Cause
+                  </div>
+
+                  <div className="mt-2 text-slate-300">
+                    {typeof selectedAlert === "string"
+                      ? selectedAlert
+                      : selectedAlert?.ai_reason ??
+                        "An abnormal operating condition was detected."}
+                  </div>
+                </div>
+
+                <div className="mt-5 rounded-xl border border-warning/20 bg-warning/10 p-5">
+                  <div className="text-xs font-bold uppercase tracking-widest text-warning">
+                    Recommended Action
+                  </div>
+
+                  <div className="mt-2 text-slate-300">
+                    {typeof selectedAlert === "string"
+                      ? "Review the affected system and continue monitoring."
+                      : selectedAlert?.recommendation ??
+                        "Review the affected equipment and continue monitoring."}
+                  </div>
+                </div>
+              </>
+            )}
+          </Glass>
+        </div>
+      )}
     </div>
   );
 }
 /* ───────────────────────── Equipment Dashboard ───────────────────────── */
 
-function ComponentsCard({ dashboard }: { dashboard: any }) {
+function ComponentsCard({ dashboard, onNavigate, }: { dashboard: any; onNavigate?: () => void; }) {
   const components = dashboard?.components ?? {};
   const componentEntries = Object.entries(components);
 
@@ -1275,27 +1351,54 @@ function ComponentsCard({ dashboard }: { dashboard: any }) {
 
   health = Math.max(0, Math.min(100, health));
 
-  const failureRisk =
-    health < 70 ? "High" : health < 90 ? "Medium" : "Low";
+  const failureRisk = health < 70 ? "High" : health < 90 ? "Medium" : "Low";
+  const animatedHealth = useAnimatedNumber(health, 1200, 0);
 
   const maintenancePriority =
-    failureRisk === "High" ? "Immediate" : failureRisk === "Medium" ? "Medium" : "Low";
+    failureRisk === "High"
+      ? "Immediate"
+      : failureRisk === "Medium"
+        ? "Medium"
+        : "Low";
 
   const nextInspection =
-    failureRisk === "High" ? "Within 24 hours" : failureRisk === "Medium" ? "7 days" : "30 days";
+    failureRisk === "High"
+      ? "Within 24 hours"
+      : failureRisk === "Medium"
+        ? "7 days"
+        : "30 days";
 
   const recommendation =
     failureRisk === "High"
       ? "Schedule immediate inspection and reduce equipment loading."
       : failureRisk === "Medium"
-      ? "Monitor electrical loading and schedule preventive maintenance."
-      : "Continue normal monitoring.";
+        ? "Monitor electrical loading and schedule preventive maintenance."
+        : "Continue normal monitoring.";
 
   const healthColor =
     health >= 95 ? "bg-energy" : health >= 80 ? "bg-warning" : "bg-red-500";
 
   return (
-    <Glass className="p-5 lg:col-span-2">
+
+    <Glass
+  onClick={onNavigate}
+  onKeyDown={(event) => {
+    if (
+      onNavigate &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      onNavigate();
+    }
+  }}
+  role={onNavigate ? "button" : undefined}
+  tabIndex={onNavigate ? 0 : undefined}
+  className={`p-5 lg:col-span-2 ${
+    onNavigate
+      ? "cursor-pointer transition duration-200 hover:border-energy/30 focus:outline-none focus:ring-2 focus:ring-energy/40"
+      : ""
+  }`}
+>
       <div className="flex items-center gap-3 mb-5">
         <div className="size-9 rounded-lg bg-energy/10 border border-energy/20 grid place-items-center text-energy">
           <Cpu className="size-4" />
@@ -1371,7 +1474,7 @@ function ComponentsCard({ dashboard }: { dashboard: any }) {
                   />
                   <div className="relative text-center">
                     <div className="text-4xl font-bold text-white">
-                      {health}%
+                      {animatedHealth.toFixed(0)}%%
                     </div>
                     <div className="text-[10px] uppercase tracking-widest text-slate-400">
                       Health
@@ -1402,11 +1505,17 @@ function ComponentsCard({ dashboard }: { dashboard: any }) {
                 <DetailRow label="Frequency" value={`${frequency} Hz`} />
 
                 {current > 0 && (
-                  <DetailRow label="Current" value={`${current.toFixed(2)} A`} />
+                  <DetailRow
+                    label="Current"
+                    value={`${current.toFixed(2)} A`}
+                  />
                 )}
 
                 {realPower > 0 && (
-                  <DetailRow label="Real Power" value={`${realPower.toFixed(2)} kW`} />
+                  <DetailRow
+                    label="Real Power"
+                    value={`${realPower.toFixed(2)} kW`}
+                  />
                 )}
 
                 {reactivePower > 0 && (
@@ -1492,26 +1601,19 @@ function ReportsPage({
   const insights = dashboard?.insights ?? {};
   const prediction = insights?.prediction ?? {};
 
-  const equipmentHealth = Number(
-    dashboard?.equipment_health ?? 0
-  );
+  const equipmentHealth = Number(dashboard?.equipment_health ?? 0);
 
   const criticalAlerts = alerts.filter((alert: any) => {
     if (typeof alert === "string") {
       return alert.toLowerCase().includes("critical");
     }
 
-    return (
-      String(alert?.severity ?? "").toLowerCase() === "critical"
-    );
+    return String(alert?.severity ?? "").toLowerCase() === "critical";
   }).length;
 
-  const overloadProbability = Number(
-    prediction?.overload_probability ?? 0
-  );
+  const overloadProbability = Number(prediction?.overload_probability ?? 0);
 
-  const maintenancePriority =
-    prediction?.maintenance_priority ?? "Low";
+  const maintenancePriority = prediction?.maintenance_priority ?? "Low";
 
   const summary =
     insights?.summary ??
@@ -1539,7 +1641,7 @@ function ReportsPage({
           const value = item?.[header] ?? "";
           return `"${String(value).replace(/"/g, '""')}"`;
         })
-        .join(",")
+        .join(","),
     );
 
     const csv = [headers.join(","), ...rows].join("\n");
@@ -1577,8 +1679,8 @@ function ReportsPage({
           </h1>
 
           <p className="mt-1 text-sm text-slate-400">
-            Operational summaries, predictive risk, and exportable
-            telemetry reports
+            Operational summaries, predictive risk, and exportable telemetry
+            reports
           </p>
         </div>
 
@@ -1596,8 +1698,8 @@ function ReportsPage({
             equipmentHealth >= 90
               ? "Optimal"
               : equipmentHealth >= 70
-              ? "Monitor"
-              : "Critical"
+                ? "Monitor"
+                : "Critical"
           }
         />
 
@@ -1639,29 +1741,27 @@ function ReportsPage({
         </div>
 
         <div className="rounded-xl border border-neon/20 bg-neon/10 p-5">
-          <p className="text-sm leading-7 text-slate-300">
-            {summary}
-          </p>
+          <p className="text-sm leading-7 text-slate-300">{summary}</p>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
           <ReportFinding
             title="Electrical Condition"
-            description={`Voltage is ${Number(
-              dashboard?.voltage ?? 0
-            ).toFixed(2)} V, current is ${Number(
-              dashboard?.current ?? 0
-            ).toFixed(2)} A, and frequency is ${Number(
-              dashboard?.frequency ?? 0
-            ).toFixed(2)} Hz.`}
+            description={`Voltage is ${Number(dashboard?.voltage ?? 0).toFixed(
+              2,
+            )} V, current is ${Number(dashboard?.current ?? 0).toFixed(
+              2,
+            )} A, and frequency is ${Number(dashboard?.frequency ?? 0).toFixed(
+              2,
+            )} Hz.`}
           />
 
           <ReportFinding
             title="Power Demand"
             description={`Active power is ${Number(
-              dashboard?.active_power ?? 0
+              dashboard?.active_power ?? 0,
             ).toFixed(2)} kW with ${Number(
-              dashboard?.reactive_power ?? 0
+              dashboard?.reactive_power ?? 0,
             ).toFixed(2)} kVAR reactive demand.`}
           />
 
@@ -1694,9 +1794,7 @@ function ReportsPage({
             onClick={generateCsv}
             className="rounded-xl border border-energy/30 bg-energy/10 p-5 text-left transition hover:bg-energy/15"
           >
-            <div className="text-sm font-bold text-white">
-              Download CSV
-            </div>
+            <div className="text-sm font-bold text-white">Download CSV</div>
 
             <div className="mt-2 text-xs leading-relaxed text-slate-400">
               Export recent voltage, current, frequency, power, and
@@ -1708,24 +1806,19 @@ function ReportsPage({
             onClick={printReport}
             className="rounded-xl border border-neon/30 bg-neon/10 p-5 text-left transition hover:bg-neon/15"
           >
-            <div className="text-sm font-bold text-white">
-              Print / Save PDF
-            </div>
+            <div className="text-sm font-bold text-white">Print / Save PDF</div>
 
             <div className="mt-2 text-xs leading-relaxed text-slate-400">
-              Open the browser print dialog and save this report as a
-              PDF.
+              Open the browser print dialog and save this report as a PDF.
             </div>
           </button>
 
           <div className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
-            <div className="text-sm font-bold text-white">
-              Report Status
-            </div>
+            <div className="text-sm font-bold text-white">Report Status</div>
 
             <div className="mt-2 text-xs leading-relaxed text-slate-400">
-              Live report data is synchronized with the simulator and
-              FastAPI backend.
+              Live report data is synchronized with the simulator and FastAPI
+              backend.
             </div>
           </div>
         </div>
@@ -1753,9 +1846,7 @@ function ReportMetric({
         {value}
       </div>
 
-      <div className="mt-2 text-xs text-energy">
-        {detail}
-      </div>
+      <div className="mt-2 text-xs text-energy">{detail}</div>
     </Glass>
   );
 }
@@ -1769,9 +1860,7 @@ function ReportFinding({
 }) {
   return (
     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
-      <div className="text-sm font-bold text-white">
-        {title}
-      </div>
+      <div className="text-sm font-bold text-white">{title}</div>
 
       <div className="mt-2 text-xs leading-relaxed text-slate-400">
         {description}
@@ -1782,13 +1871,7 @@ function ReportFinding({
 
 /* ───────────────────────── Detail Row ─────────────────────────*/
 
-function DetailRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: any;
-}) {
+function DetailRow({ label, value }: { label: string; value: any }) {
   return (
     <div className="flex justify-between items-center px-3 py-3 text-sm">
       <span className="text-slate-400">{label}</span>
@@ -1798,7 +1881,7 @@ function DetailRow({
 }
 
 /* ───────────────────────── Alerts ───────────────────────── */
-function AlertsCard({ dashboard }: { dashboard: any }) {
+function AlertsCard({ dashboard, onNavigate, }: { dashboard: any; onNavigate?: () => void;}) {
   const backendAlerts = dashboard?.alerts ?? [];
 
   const alertTitles: Record<string, string> = {
@@ -1809,7 +1892,25 @@ function AlertsCard({ dashboard }: { dashboard: any }) {
   };
 
   return (
-    <Glass className="p-5">
+    <Glass
+  onClick={onNavigate}
+  onKeyDown={(event) => {
+    if (
+      onNavigate &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      onNavigate();
+    }
+  }}
+  role={onNavigate ? "button" : undefined}
+  tabIndex={onNavigate ? 0 : undefined}
+  className={`p-5 ${
+    onNavigate
+      ? "cursor-pointer transition duration-200 hover:-translate-y-0.5 hover:border-warning/30 focus:outline-none focus:ring-2 focus:ring-warning/40"
+      : ""
+  }`}
+>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <div className="size-9 rounded-lg bg-warning/10 border border-warning/20 grid place-items-center text-warning">
@@ -1817,9 +1918,7 @@ function AlertsCard({ dashboard }: { dashboard: any }) {
           </div>
 
           <div>
-            <h2 className="font-display font-bold text-white">
-              Active Alerts
-            </h2>
+            <h2 className="font-display font-bold text-white">Active Alerts</h2>
 
             <p className="text-xs text-slate-400">
               {backendAlerts.length} requiring attention
@@ -1858,14 +1957,10 @@ function AlertsCard({ dashboard }: { dashboard: any }) {
                       {alertTitles[alert] ?? "System Alert"}
                     </div>
 
-                    <div className="text-[10px] text-slate-500">
-                      Live
-                    </div>
+                    <div className="text-[10px] text-slate-500">Live</div>
                   </div>
 
-                  <div className="text-xs text-slate-400 mt-1">
-                    {alert}
-                  </div>
+                  <div className="text-xs text-slate-400 mt-1">{alert}</div>
 
                   <div className="flex items-center gap-2 mt-2">
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-warning/15 text-warning">
@@ -1932,9 +2027,7 @@ function InsightsCard({ dashboard }: { dashboard: any }) {
             key={index}
             className="p-3 rounded-xl bg-white/[0.02] border border-white/5"
           >
-            <div className="text-sm font-semibold text-white">
-              {item.title}
-            </div>
+            <div className="text-sm font-semibold text-white">{item.title}</div>
 
             <div className="text-xs text-slate-300 mt-1">
               {item.description}
@@ -1960,30 +2053,18 @@ function InsightsCard({ dashboard }: { dashboard: any }) {
   );
 }
 
-
-function TrendBadge({
-  label,
-  value,
-}: {
-  label: string;
-  value?: any;
-}) {
+function TrendBadge({ label, value }: { label: string; value?: any }) {
   const direction =
-    value && typeof value === "object"
-      ? value.direction
-      : value || "stable";
+    value && typeof value === "object" ? value.direction : value || "stable";
 
-  const changePct =
-    value && typeof value === "object"
-      ? value.change_pct
-      : 0;
+  const changePct = value && typeof value === "object" ? value.change_pct : 0;
 
   const color =
     direction === "rising"
       ? "text-warning"
       : direction === "falling"
-      ? "text-neon"
-      : "text-energy";
+        ? "text-neon"
+        : "text-energy";
 
   return (
     <div className="p-2 rounded-lg bg-white/[0.02] border border-white/5">
@@ -2015,8 +2096,8 @@ function PredictionCard({ dashboard }: { dashboard: any }) {
     priority === "High"
       ? "text-warning"
       : priority === "Medium"
-      ? "text-energy"
-      : "text-slate-400";
+        ? "text-energy"
+        : "text-slate-400";
 
   return (
     <Glass className="p-5">
@@ -2042,7 +2123,10 @@ function PredictionCard({ dashboard }: { dashboard: any }) {
         </div>
 
         <div className="h-2 rounded-full bg-white/5 overflow-hidden">
-          <div className="h-full bg-warning" style={{ width: `${probability}%` }} />
+          <div
+            className="h-full bg-warning"
+            style={{ width: `${probability}%` }}
+          />
         </div>
       </div>
 
@@ -2051,7 +2135,9 @@ function PredictionCard({ dashboard }: { dashboard: any }) {
           <div className="text-[10px] uppercase tracking-widest text-slate-500">
             Maintenance Priority
           </div>
-          <div className={`mt-1 text-sm font-bold ${priorityColor}`}>{priority}</div>
+          <div className={`mt-1 text-sm font-bold ${priorityColor}`}>
+            {priority}
+          </div>
         </div>
 
         <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5">
@@ -2065,7 +2151,9 @@ function PredictionCard({ dashboard }: { dashboard: any }) {
           <div className="text-[10px] uppercase tracking-widest text-slate-500">
             AI Confidence
           </div>
-          <div className="mt-1 text-sm font-bold text-energy">{confidence}%</div>
+          <div className="mt-1 text-sm font-bold text-energy">
+            {confidence}%
+          </div>
         </div>
       </div>
 
@@ -2080,12 +2168,8 @@ function PredictionCard({ dashboard }: { dashboard: any }) {
               <div className="mt-1 size-2 rounded-full bg-energy shrink-0" />
 
               <div>
-                <div className="text-xs font-bold text-white">
-                  {item.day}
-                </div>
-                <div className="text-xs text-slate-400">
-                  {item.status}
-                </div>
+                <div className="text-xs font-bold text-white">{item.day}</div>
+                <div className="text-xs text-slate-400">{item.status}</div>
               </div>
             </div>
           ))}
@@ -2131,9 +2215,7 @@ function FlowCard({ dashboard }: { dashboard: any }) {
 
         <div>
           <h2 className="font-display font-bold text-white">Energy Flow</h2>
-          <p className="text-xs text-slate-400">
-            Simulator Power Distribution
-          </p>
+          <p className="text-xs text-slate-400">Simulator Power Distribution</p>
         </div>
       </div>
 
@@ -2279,38 +2361,23 @@ function HealthGauge({ dashboard }: { dashboard: any }) {
               tick={false}
             />
 
-            <RadialBar
-              dataKey="value"
-              cornerRadius={10}
-              fill="#22c55e"
-            />
+            <RadialBar dataKey="value" cornerRadius={10} fill="#22c55e" />
           </RadialBarChart>
         </ResponsiveContainer>
 
         <div className="absolute mt-20 text-center">
-          <div className="text-5xl font-bold text-white">
-            {health}%
-          </div>
+          <div className="text-5xl font-bold text-white">{health}%</div>
 
           <div className="text-sm text-green-400 font-semibold">
-            {health >= 90
-              ? "OPTIMAL"
-              : health >= 75
-              ? "GOOD"
-              : "WARNING"}
+            {health >= 90 ? "OPTIMAL" : health >= 75 ? "GOOD" : "WARNING"}
           </div>
         </div>
       </div>
 
       <div className="mt-6 space-y-3">
         {components.map((c) => (
-          <div
-            key={c.name}
-            className="flex items-center gap-3"
-          >
-            <div className="w-32 text-sm text-slate-300">
-              {c.name}
-            </div>
+          <div key={c.name} className="flex items-center gap-3">
+            <div className="w-32 text-sm text-slate-300">{c.name}</div>
 
             <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
               <div
