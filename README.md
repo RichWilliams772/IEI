@@ -10,7 +10,7 @@
 
 Watch the complete project demonstration:
 
-📺 **Demo:** https://www.loom.com/share/f1d07672a5994c04909af2dcc6810e01
+📺 **Demo:** https://www.loom.com/share/b923de104e6b4ec5b652e9025945f896
 ---
 
 ## 📖 Overview
@@ -33,13 +33,20 @@ The project demonstrates how modern software engineering and AI techniques can i
 - Equipment Health Monitoring
 - Historical Telemetry Visualization
 
-### 🤖 AI Analytics
+## 🤖 AI Analytics
 
-- Equipment Health Assessment
-- Risk Analysis
-- Predictive Maintenance Recommendations
-- Intelligent Alert Generation
-- AI Operational Insights
+- Deterministic equipment health assessment
+- Operational risk scoring
+- Predictive maintenance recommendations
+- Intelligent alert generation
+- Google Gemini operator reports
+- AI-generated telemetry interpretation
+- AI equipment assessments
+- AI root-cause explanations
+- AI executive summaries
+- Shared AI snapshot across all dashboard modules
+- Manual global AI refresh
+- Deterministic fallback when Gemini is unavailable
 
 ### 📊 Interactive Dashboard
 
@@ -65,51 +72,73 @@ The project demonstrates how modern software engineering and AI techniques can i
 <img width="1536" height="1024" alt="ChatGPT Image Jul 17, 2026, 10_09_12 AM" src="https://github.com/user-attachments/assets/7ef7f049-ad86-46b5-bcf1-82471436e5cd" />
 
 
-The platform follows a three-tier architecture consisting of:
+The platform follows a three-tier architecture with an integrated AI interpretation layer:
 
-1. **Electrical Simulator**
-   - Generates realistic electrical telemetry including voltage, current, frequency, active power, reactive power, and equipment status.
+### Electrical Simulator
 
-2. **FastAPI Backend**
-   - Receives telemetry from the simulator
-   - Calculates equipment health
-   - Generates alerts
-   - Performs rule-based analytics
-   - Stores historical telemetry
+Generates live electrical telemetry, including:
 
-3. **React Dashboard**
-   - Displays live KPIs
-   - Visualizes telemetry trends
-   - Presents AI insights
-   - Monitors equipment health
-   - Displays active alerts and reports
+- Voltage
+- Current
+- Frequency
+- Active power
+- Reactive power
+- Equipment state
+- Component-level measurements
 
----
+### FastAPI Backend
 
+- Polls the simulator API
+- Calculates equipment health
+- Performs deterministic risk analysis
+- Generates alerts and predictions
+- Stores telemetry history
+- Exposes dashboard and history APIs
+- Sends structured system snapshots to Google Gemini
+- Validates Gemini responses against deterministic risk values
+- Returns deterministic fallback reports when Gemini is unavailable
+
+### React Dashboard
+
+- Displays live KPIs
+- Visualizes telemetry trends
+- Monitors equipment and alerts
+- Presents predictive maintenance indicators
+- Generates and refreshes a shared Gemini report
+- Displays AI interpretations across Overview, Telemetry, Equipment, Alerts, and Reports
 # 🔄 System Workflow
 
 ```text
 Electrical Simulator
         │
         ▼
-REST Telemetry API
+Simulator REST API
         │
         ▼
 FastAPI Backend
         │
- ┌──────┼──────────┐
- │      │          │
- ▼      ▼          ▼
-Analytics  Alerts  History
-        │
-        ▼
-JSON REST API
-        │
-        ▼
+ ┌──────┼───────────────┬─────────────┐
+ │      │               │             │
+ ▼      ▼               ▼             ▼
+Rules  Alerts       Predictions     History
+ │
+ ▼
+Structured System Snapshot
+ │
+ ▼
+Google Gemini
+ │
+ ▼
+Validated AI Report
+ │
+ ▼
 React Dashboard
-        │
-        ▼
-System Operator
+ │
+ ├── Overview
+ ├── Telemetry
+ ├── Equipment
+ ├── Alerts
+ └── Reports
 ```
 
 ---
@@ -195,32 +224,57 @@ Provides:
 
 ---
 
-# 🤖 AI Analytics Engine
+## 🤖 AI Analytics Engine
 
-The platform includes a rule-based analytics engine that continuously evaluates incoming telemetry to provide intelligent operational insights.
+The platform uses a hybrid AI architecture that combines deterministic engineering logic with Google Gemini.
 
-Current capabilities include:
+### Deterministic Analytics
 
-- Equipment Health Assessment
-- Operational Risk Analysis
-- Threshold Monitoring
-- Alert Generation
-- Predictive Maintenance Recommendations
+The backend continuously evaluates incoming telemetry to calculate:
 
-Future versions will integrate machine learning and Large Language Models (LLMs) to generate natural-language explanations and advanced anomaly detection.
+- Equipment health
+- Operational risk
+- Overload probability
+- Maintenance priority
+- Current, power, and reactive-power trends
+- Threshold-based alerts
+- Inspection recommendations
 
+### Gemini AI Interpretation
+
+Gemini receives a structured snapshot containing:
+
+- Current telemetry
+- Deterministic analysis
+- Active alerts
+- Risk and maintenance predictions
+
+Gemini then produces:
+
+- Operator summaries
+- Telemetry interpretations
+- Equipment assessments
+- Root-cause explanations
+- Recommended actions
+- Executive reports
+
+Gemini does not replace the deterministic safety logic. Risk level and maintenance priority remain controlled by the backend, and Gemini is instructed not to invent measurements, alarms, or probabilities.
+
+A deterministic fallback report is returned when the Gemini API is unavailable.
 ---
 
 # 🛠 Technology Stack
 
 | Layer | Technologies |
-|--------|--------------|
-| Frontend | React, TypeScript, Tailwind CSS, Recharts |
-| Backend | FastAPI, Python |
-| AI Analytics | Rule-Based Analytics |
-| Simulator | Electrical Distribution Simulator |
+|---|---|
+| Frontend | React, TypeScript, TanStack Router, Tailwind CSS, Recharts |
+| Backend | FastAPI, Python, Uvicorn |
+| AI Analytics | Deterministic Rule-Based Analytics, Google Gemini |
+| AI SDK | Google Gen AI Python SDK |
+| Simulator | Python Electrical Distribution Simulator |
 | APIs | REST APIs |
-| Database | SQLite |
+| Database | SQLite, SQLAlchemy |
+| Configuration | python-dotenv |
 | Version Control | Git, GitHub |
 
 ---
@@ -306,6 +360,13 @@ This starts:
 - React Dashboard
 
 ---
+### Gemini Configuration
+
+Create a `.env` file in the project root:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
 
 # 🌐 Services
 
@@ -333,18 +394,29 @@ Evaluation includes:
 The project is considered successful when changes in the electrical simulator are accurately reflected throughout the monitoring platform in real time.
 
 ---
+## 🔌 Core API Endpoints
 
-# 🚧 Future Work
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/dashboard` | Current telemetry, alerts, equipment health, and deterministic analysis |
+| GET | `/history` | Recent telemetry history |
+| GET | `/telemetry` | Current simulator telemetry |
+| POST | `/ai/insights` | Generate a validated Gemini operational report |
 
-- Machine Learning Anomaly Detection
-- Large Language Model (LLM) Operational Summaries
-- WebSocket Real-Time Streaming
-- Time-Series Database (TimescaleDB/InfluxDB)
-- Authentication & User Roles
-- IoT Sensor Integration
-- Cloud Deployment
-- SCADA Integration
 
+## 🚧 Future Work
+
+- Machine-learning anomaly detection
+- WebSocket real-time streaming
+- Time-series database integration
+- Authentication and role-based access control
+- Cloud deployment
+- IoT sensor integration
+- SCADA integration
+- Per-component Gemini analysis
+- Automated AI refresh policies
+- AI report history and comparison
+- Retrieval-Augmented Generation for maintenance manuals
 ---
 
 # 👥 Authors
