@@ -360,7 +360,7 @@ This starts:
 - React Dashboard
 
 ---
-### Gemini Configuration
+## Gemini Configuration
 
 Create a `.env` file in the project root:
 
@@ -378,7 +378,7 @@ GEMINI_MODEL=gemini-2.5-flash
 
 ---
 
-# 📊 Evaluation
+## 📊 Evaluation
 
 The system is evaluated using functional integration and system performance.
 
@@ -419,7 +419,7 @@ The project is considered successful when changes in the electrical simulator ar
 - Retrieval-Augmented Generation for maintenance manuals
 ---
 
-# 👥 Authors
+## 👥 Authors
 
 **Team 7**
 
@@ -434,7 +434,7 @@ CAP 6951 – Intelligent Energy Infrastructure
 
 ---
 
-# 📄 Poster
+## 📄 Poster
 
 The project poster is available in:
 
@@ -442,7 +442,7 @@ https://canva.link/p309boqwz2vqbaq
 
 ---
 
-# 📽 Presentation
+## 📽 Presentation
 
 Presentation slides are available in:
 
@@ -450,7 +450,7 @@ https://docs.google.com/presentation/d/1uVkr1u4qyjIfXzPTZl7jPPIKN2bxZIDXvUq-eItb
 
 ---
 
-# 📬 Contact
+## 📬 Contact
 Florida Atlantic University
 
 Richelle Williams: williamsr2023@fau.edu
